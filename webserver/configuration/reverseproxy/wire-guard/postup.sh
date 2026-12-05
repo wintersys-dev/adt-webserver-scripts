@@ -1,0 +1,47 @@
+#!/bin/sh
+#: Name:        postup.sh
+#: Purpose:     Wintersys Agile Deployment Toolkit script (postup.sh).
+#: Author:      Peter Winter
+#: Date:        16/12/2026
+#: Version:     1.0
+#:
+#: Usage:       postup.sh [options]
+#:              postup.sh [-h|--help]
+###################################################################################
+# License Agreement:
+# This file is part of The Wintersys Agile Deployment Toolkit.
+# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+# You should have received a copy of the GNU General Public License
+# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
+############################################################################
+set -e
+if [ -r /home/homedir.dat ]
+then
+	HOME="$(cat /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+	then
+		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+		exit 0
+	fi
+
+fi
+
+interface="eth0"                   # NIC connected to the internet
+wg_interface="wg0"                    # WG NIC
+subnet="10.0.0.0/24"            # WG IPv4 sub/net aka CIDR
+wg_port="XXXXWG_PORTXXXX"                  # WG udp port
+
+"${IPTABLES}" -t nat -I POSTROUTING 1 -s ${subnet} -o ${interface} -j MASQUERADE
+"${IPTABLES}" -I INPUT 1 -i ${wg_interface} -j ACCEPT
+"${IPTABLES}" -I FORWARD 1 -i ${interface} -o ${wg_interface} -j ACCEPT
+"${IPTABLES}" -I FORWARD 1 -i ${wg_interface} -o ${interface} -j ACCEPT
+"${IPTABLES}" -I INPUT 1 -i ${interface} -p udp --dport ${wg_port} -j ACCEPT
