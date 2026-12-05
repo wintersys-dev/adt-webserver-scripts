@@ -42,6 +42,7 @@ fi
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
 DATASTORE_TOOL="$("${extract_build_style_values_script}" "DATASTORETOOL" | ${AWK} -F':' '{print $2}')"
 datastore_cache_script="${HOME}/services/datastore/operations/DatastoreCache.sh"
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 resolve_bucket_name_script="${HOME}/services/datastore/operations/ResolveBucketName.sh"
 perform_list_from_datastore_script="${HOME}/services/datastore/operations/${DATASTORE_TOOL}/PerformListFromDatastore.sh"
 
