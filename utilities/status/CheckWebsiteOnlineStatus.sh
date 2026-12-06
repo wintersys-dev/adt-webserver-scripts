@@ -23,8 +23,6 @@
 ############################################################################
 set -e
 
-check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
-
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
@@ -33,6 +31,8 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 
 website="${1}"
 
