@@ -23,6 +23,15 @@
 ############################################################################
 set -e
 
+HOME="$(cat /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
@@ -43,15 +52,6 @@ err_file="nginx_err_$(${DATE} | ${SED} 's/ //g')"
 
 exec 1>>${HOME}/logs/configure_nginx/${log_file}
 exec 2>>${HOME}/logs/configure_nginx/${err_file}
-
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
 
 DNS_CHOICE="$("${extract_config_value_script}" 'DNSCHOICE')"
 PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION')"
