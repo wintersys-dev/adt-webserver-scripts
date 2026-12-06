@@ -24,7 +24,7 @@
 ############################################################################
 set -e
 
-if [ -z "${HOME}" ] && [ -r /home/homedir.dat ]
+if [ -r /home/homedir.dat ]
 then
 	HOME="$(cat /home/homedir.dat)"
 fi
@@ -39,8 +39,6 @@ fi
 
 send_email_script="${HOME}/services/email/SendEmail.sh"
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
-
-
 
 "${FRESHCLAM}"
 
