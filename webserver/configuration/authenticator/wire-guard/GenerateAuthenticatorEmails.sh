@@ -23,6 +23,15 @@
 ############################################################################
 set -e
 
+HOME="$(cat /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 delete_from_datastore_script="${HOME}/services/datastore/operations/DeleteFromDatastore.sh"
 sync_from_datastore_script="${HOME}/services/datastore/operations/SyncFromDatastore.sh"
@@ -34,14 +43,6 @@ then
 	"${MKDIR}" -p ${HOME}/runtime/wire-guard/configs
 fi
 
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
 
 WEBSITE_URL_ORIGINAL="$("${extract_config_value_script}" 'WEBSITEURLORIGINAL')"
 WEBSITE_URL="$("${extract_config_value_script}" 'WEBSITEURL')"
