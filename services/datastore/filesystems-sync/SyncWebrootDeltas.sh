@@ -29,6 +29,15 @@ then
 	exit 1
 fi
 
+HOME="$(cat /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 manage_task_lock_script="${HOME}/utilities/remote/ManageTaskLock.sh"
 list_from_datastore_script="${datastore_ops_dir}/ListFromDatastore.sh"
@@ -38,15 +47,6 @@ delete_from_datastore_script="${datastore_ops_dir}/DeleteFromDatastore.sh"
 mount_datastore_script="${datastore_ops_dir}/MountDatastore.sh"
 get_from_datastore_script="${datastore_ops_dir}/GetFromDatastore.sh"
 put_to_datastore_script="${datastore_ops_dir}/PutToDatastore.sh"
-
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
 
 export HOME
 
