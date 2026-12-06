@@ -29,7 +29,6 @@ then
 	exit 1
 fi
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
@@ -41,6 +40,9 @@ then
 fi
 
 export HOME
+
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+
 
 SERVER_USER="$(${LS} -d /home/X*X | ${AWK} -F'/' '{print $NF}')"
 APPLICATION="$("${extract_config_value_script}" 'APPLICATION')"
