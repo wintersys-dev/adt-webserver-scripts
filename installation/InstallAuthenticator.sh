@@ -23,6 +23,16 @@
 ############################################################################
 set -e
 
+
+HOME="$(cat /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 install_apache_script="${HOME}/installation/InstallApache.sh"
@@ -33,14 +43,6 @@ install_lighttpd_script="${HOME}/installation/InstallLighttpd.sh"
 configure_lighttpd_for_authenticator_script="${HOME}/webserver/configuration/ConfigureLighttpdForAuthenticator.sh"
 install_authenticator_script="${HOME}/runtime/installedsoftware/InstallAuthenticator.sh"
 
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
 
 if [ "${1}" != "" ]
 then
