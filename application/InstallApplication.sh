@@ -30,6 +30,15 @@ then
 	exit 1
 fi
 
+HOME="$(cat /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 extract_config_values_script="${HOME}/utilities/config/ExtractConfigValues.sh"
 install_application_language_libraries_script="${HOME}/installation/InstallApplicationLanguageLibraries.sh"
@@ -43,14 +52,6 @@ apply_application_branding_script="${HOME}/application/branding/ApplyApplication
 get_from_datastore_script="${HOME}/services/datastore/operations/GetFromDatastore.sh"
 check_if_application_is_installed_script="${HOME}/application/monitoring/CheckIfApplicationIsInstalled.sh"
 
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
 
 if [ ! -d ${HOME}/logs/application_installation ]
 then
