@@ -41,6 +41,24 @@
 set -e
 # Validate required action and task name parameters
 
+# Resolve the toolkit root directory from the server tracking file
+if [ -r /home/homedir.dat ]
+then
+	HOME="$(cat /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+	then
+		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+		exit 0
+	fi
+
+	export HOME
+else
+	"${ECHO}" "Error: Application root configuration file missing at /home/homedir.dat" >&2
+	exit 2
+fi
+
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 connect_to_remote_postgres_script="${remote_utils}/ConnectToRemotePostgres.sh"
 connect_to_remote_my_sql_script="${remote_utils}/ConnectToRemoteMySQL.sh"
@@ -62,23 +80,7 @@ case "${ttl}" in
 		;;
 esac
 
-# Resolve the toolkit root directory from the server tracking file
-if [ -r /home/homedir.dat ]
-then
-	HOME="$(cat /home/homedir.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
-
-	export HOME
-else
-	"${ECHO}" "Error: Application root configuration file missing at /home/homedir.dat" >&2
-	exit 2
-fi
 
 config_extractor="${extract_config_value_script}"
 remote_utils="${HOME}/utilities/remote"
