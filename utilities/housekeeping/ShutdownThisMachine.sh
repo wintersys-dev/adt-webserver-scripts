@@ -23,14 +23,6 @@
 ############################################################################
 set -e
 
-get_public_ip_script="${HOME}/utilities/processing/GetPublicIP.sh"
-list_from_datastore_script="${HOME}/services/datastore/config/wrapper/ListFromDatastore.sh"
-put_to_datastore_script="${HOME}/services/datastore/config/wrapper/PutToDatastore.sh"
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-delete_from_datastore_script="${HOME}/services/datastore/operations/DeleteFromDatastore.sh"
-delete_from_datastore_script_2="${HOME}/services/datastore/config/wrapper/DeleteFromDatastore.sh"
-backup_script="${HOME}/application/backup/Backup.sh"
-
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
@@ -39,6 +31,14 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+get_public_ip_script="${HOME}/utilities/processing/GetPublicIP.sh"
+list_from_datastore_script="${HOME}/services/datastore/config/wrapper/ListFromDatastore.sh"
+put_to_datastore_script="${HOME}/services/datastore/config/wrapper/PutToDatastore.sh"
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+delete_from_datastore_script="${HOME}/services/datastore/operations/DeleteFromDatastore.sh"
+delete_from_datastore_script_2="${HOME}/services/datastore/config/wrapper/DeleteFromDatastore.sh"
+backup_script="${HOME}/application/backup/Backup.sh"
 
 "${TOUCH}" ${HOME}/runtime/SHUTDOWN-INITIATED
 
