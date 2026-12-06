@@ -23,12 +23,6 @@
 ############################################################################
 set -e
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
-install_wpcli_script="${HOME}/installation/InstallWPCLI.sh"
-install_composer_script="${HOME}/installation/InstallComposer.sh"
-install_drush_script="${HOME}/installation/InstallDrush.sh"
-
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
@@ -37,6 +31,12 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
+install_wpcli_script="${HOME}/installation/InstallWPCLI.sh"
+install_composer_script="${HOME}/installation/InstallComposer.sh"
+install_drush_script="${HOME}/installation/InstallDrush.sh"
 
 if [ "${1}" != "" ]
 then
