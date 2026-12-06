@@ -23,10 +23,6 @@
 ############################################################################
 set -e
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-run_service_command_script="${HOME}/utilities/processing/RunServiceCommand.sh"
-install_application_language_script="${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh"
-
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
@@ -35,6 +31,11 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+run_service_command_script="${HOME}/utilities/processing/RunServiceCommand.sh"
+install_application_language_script="${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh"
 
 if [ "$(${HOSTNAME} | ${GREP} "\-auth-")" != "" ]
 then
