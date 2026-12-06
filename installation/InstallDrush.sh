@@ -23,10 +23,6 @@
 ############################################################################
 set -e
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-send_email_script="${HOME}/services/email/SendEmail.sh"
-install_drush_script="${HOME}/runtime/installedsoftware/InstallDrush.sh"
-
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
@@ -35,6 +31,10 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+send_email_script="${HOME}/services/email/SendEmail.sh"
+install_drush_script="${HOME}/runtime/installedsoftware/InstallDrush.sh"
 
 if [ "${1}" != "" ]
 then
