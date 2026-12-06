@@ -23,6 +23,15 @@
 ############################################################################
 set -e
 
+HOME="$(cat /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
 send_email_script="${HOME}/services/email/SendEmail.sh"
@@ -40,15 +49,6 @@ err_file="lighttpd_err_$(${DATE} | ${SED} 's/ //g')"
 
 exec 1>>${HOME}/logs/configure_lighttpd/${log_file}
 exec 2>>${HOME}/logs/configure_lighttpd/${err_file}
-
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
 
 PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION')"
 WEBSITE_URL="$("${extract_config_value_script}" 'WEBSITEURL')"
