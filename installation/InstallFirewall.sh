@@ -23,13 +23,20 @@
 ############################################################################
 set -e
 
+HOME="$(cat /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
 install_ufw_script="${HOME}/installation/InstallUFW.sh"
 install_ip_tables_script="${HOME}/installation/InstallIPTables.sh"
 install_fail2_ban_script="${HOME}/installation/InstallFail2Ban.sh"
-
-set -x
 
 if [ "${1}" != "" ]
 then
@@ -41,15 +48,6 @@ then
 	BUILDOS="$("${extract_config_value_script}" 'BUILDOS')"
 else
 	BUILDOS="${buildos}"
-fi
-
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
 fi
 
 firewall=""
