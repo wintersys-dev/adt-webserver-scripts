@@ -143,7 +143,6 @@ do
 							"${A2DISMOD}" mpm_prefork
 						fi
 						"${A2ENMOD}" ${module}
-						"${A2ENCONF}" ${module}
 					done
 				fi
 				"${TOUCH}" /etc/apache2/BUILT_FROM_REPO
@@ -203,7 +202,6 @@ do
 							"${A2DISMOD}" mpm_prefork
 						fi
 						"${A2ENMOD}" ${module}
-						"${A2ENCONF}" ${module}
 					done
 				fi
 				"${TOUCH}" /etc/apache2/BUILT_FROM_REPO
