@@ -60,8 +60,6 @@ else
 fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-connect_to_remote_postgres_script="${remote_utils}/ConnectToRemotePostgres.sh"
-connect_to_remote_my_sql_script="${remote_utils}/ConnectToRemoteMySQL.sh"
 
 action="${1}"
 task_name="${2}"
@@ -86,6 +84,9 @@ config_extractor="${extract_config_value_script}"
 remote_utils="${HOME}/utilities/remote"
 node_id="$(${HOSTNAME})"
 ops_db="${ADT_DB_NAME:-adt_ops}"
+
+connect_to_remote_postgres_script="${remote_utils}/ConnectToRemotePostgres.sh"
+connect_to_remote_my_sql_script="${remote_utils}/ConnectToRemoteMySQL.sh"
 
 DB_TYPE="$("${config_extractor}" 'DATABASEINSTALLATIONTYPE')"
 DB_DBAAS_TYPE="$("${config_extractor}" 'DATABASEDBaaSINSTALLATIONTYPE')"
