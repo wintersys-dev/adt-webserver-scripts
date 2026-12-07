@@ -36,11 +36,12 @@ then
 fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-initialise_application_configuration_script="${HOME}/application/configuration/cms/${APPLICATION}/InitialiseApplicationConfiguration.sh"
-initialise_application_configuration_script_2="${HOME}/application/configuration/3rd-party/${APPLICATION}/InitialiseApplicationConfiguration.sh"
 
 export HOME="$(cat /home/homedir.dat)"
 APPLICATION="$("${extract_config_value_script}" 'APPLICATION')"
+
+initialise_application_configuration_script="${HOME}/application/configuration/cms/${APPLICATION}/InitialiseApplicationConfiguration.sh"
+initialise_application_configuration_script_2="${HOME}/application/configuration/3rd-party/${APPLICATION}/InitialiseApplicationConfiguration.sh"
 
 if [ -d ${HOME}/application/configuration/cms/${APPLICATION} ]
 then
