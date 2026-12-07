@@ -37,11 +37,12 @@ fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
-select_head_file_script="${HOME}/application/configuration/cms/${APPLICATION}/SelectHeadFile.sh"
-select_head_file_script_2="${HOME}/application/configuration/3rd-party/${APPLICATION}/SelectHeadFile.sh"
 
 export HOME="$(cat /home/homedir.dat)"
 APPLICATION="$("${extract_config_value_script}" 'APPLICATION')"
+
+select_head_file_script="${HOME}/application/configuration/cms/${APPLICATION}/SelectHeadFile.sh"
+select_head_file_script_2="${HOME}/application/configuration/3rd-party/${APPLICATION}/SelectHeadFile.sh"
 
 if [ "$("${check_config_value_script}" APPLICATIONLANGUAGE:HTML)" = "1" ]
 then
