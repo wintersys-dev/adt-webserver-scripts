@@ -45,6 +45,8 @@ else
 	exit 1
 fi
 
+deltas_dir="${HOME}/services/datastore/filesystem-deltas"
+
 sync_filesystem_deltas_via_db_script="${deltas_dir}/SyncFilesystemDeltasViaDB.sh"
 sync_filesystem_deltas_via_s3_script="${deltas_dir}/SyncFilesystemDeltasViaS3.sh"
 
@@ -56,7 +58,6 @@ then
 fi
 shift 1
 
-deltas_dir="${HOME}/services/datastore/filesystem-deltas"
 
 case "${backend}" in
 	db|DB)
