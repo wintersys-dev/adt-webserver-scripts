@@ -36,11 +36,12 @@ then
 fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-install_virgin_application_script="${HOME}/application/installation/cms/${APPLICATION}/InstallVirginApplication.sh"
-install_virgin_application_script_2="${HOME}/application/installation/3rd-party/${APPLICATION}/InstallVirginApplication.sh"
 
 export HOME="$(cat /home/homedir.dat)"
 APPLICATION="$("${extract_config_value_script}" 'APPLICATION')"
+
+install_virgin_application_script="${HOME}/application/installation/cms/${APPLICATION}/InstallVirginApplication.sh"
+install_virgin_application_script_2="${HOME}/application/installation/3rd-party/${APPLICATION}/InstallVirginApplication.sh"
 
 if [ ! -d ${HOME}/logs/application_installation/${APPLICATION} ]
 then
