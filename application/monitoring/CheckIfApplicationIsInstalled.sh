@@ -36,11 +36,13 @@ then
 fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-check_if_application_is_installed_script="${HOME}/application/monitoring/cms/${APPLICATION}/CheckIfApplicationIsInstalled.sh"
-check_if_application_is_installed_script_2="${HOME}/application/monitoring/3rd-party/${APPLICATION}/CheckIfApplicationIsInstalled.sh"
+
 
 export HOME="$(cat /home/homedir.dat)"
 APPLICATION="$("${extract_config_value_script}" 'APPLICATION')"
+
+check_if_application_is_installed_script="${HOME}/application/monitoring/cms/${APPLICATION}/CheckIfApplicationIsInstalled.sh"
+check_if_application_is_installed_script_2="${HOME}/application/monitoring/3rd-party/${APPLICATION}/CheckIfApplicationIsInstalled.sh"
 
 if [ "${APPLICATION}" != "none" ]
 then
