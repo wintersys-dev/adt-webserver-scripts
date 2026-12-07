@@ -55,7 +55,6 @@ else
 fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-create_repository_script="${HOME}/services/git/${repository_provider}/CreateRepository.sh"
 
 set +e
 repository_name="${1}"
@@ -71,6 +70,7 @@ then
 	exit 1
 fi
 
+create_repository_script="${HOME}/services/git/${repository_provider}/CreateRepository.sh"
 # Verify provider sub-driver script exists and is executable before delegating
 provider_script="${create_repository_script}"
 
