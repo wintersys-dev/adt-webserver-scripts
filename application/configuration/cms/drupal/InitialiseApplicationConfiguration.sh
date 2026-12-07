@@ -334,6 +334,14 @@ then
 		fi
 	fi
 
+	if [ "`${GREP} "^APPLICATION_TYPE:drupal" ${HOME}/runtime/application.dat`" != "" ]
+	then
+		tag="DRUPAL"
+	elif [ "`${GREP} "^APPLICATION_TYPE:cms" ${HOME}/runtime/application.dat`" != "" ]
+	then
+		tag="DRUPALCMS"
+	fi
+
 	theme_list="$(${GREP} "^${tag}_THEMES_TO_INSTALL:" ${HOME}/runtime/application.dat | ${SED} "s/${tag}_THEMES_TO_INSTALL://g")"
 
 	if [ "${theme_list}" != "" ]
@@ -526,14 +534,6 @@ do
 done
 
 cd ${webroot_directory}
-
-if [ "`${GREP} "^APPLICATION_TYPE:drupal" ${HOME}/runtime/application.dat`" != "" ]
-then
-	tag="DRUPAL"
-elif [ "`${GREP} "^APPLICATION_TYPE:cms" ${HOME}/runtime/application.dat`" != "" ]
-then
-	tag="DRUPALCMS"
-fi
 
 "${MV}" ${webroot_directory}/${webroot_subdirectory}/sites/default/default.settings.php ${config_file}
 "${LN}" -s ${config_file} ${webroot_directory}/${webroot_subdirectory}/sites/default/default.settings.php
