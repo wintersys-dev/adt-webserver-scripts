@@ -42,13 +42,9 @@ fi
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 manage_task_lock_script="${HOME}/utilities/remote/ManageTaskLock.sh"
 enforce_permissions_script="${HOME}/security/EnforcePermissions.sh"
-list_from_datastore_script="${datastore_ops_dir}/ListFromDatastore.sh"
+
 connect_to_remote_postgres_script="${HOME}/utilities/remote/ConnectToRemotePostgres.sh"
 connect_to_remote_my_sql_script="${HOME}/utilities/remote/ConnectToRemoteMySQL.sh"
-mount_datastore_script="${datastore_ops_dir}/MountDatastore.sh"
-delete_from_datastore_script="${datastore_ops_dir}/DeleteFromDatastore.sh"
-get_from_datastore_script="${datastore_ops_dir}/GetFromDatastore.sh"
-put_to_datastore_script="${datastore_ops_dir}/PutToDatastore.sh"
 
 operation_mode="${1}"
 webroot_dir="${2%/}"
@@ -63,6 +59,12 @@ datastore_ops_dir="${HOME}/services/datastore/operations"
 extract_config_script="${extract_config_value_script}"
 task_lock_script="${manage_task_lock_script}"
 enforce_perms_script="${enforce_permissions_script}"
+
+list_from_datastore_script="${datastore_ops_dir}/ListFromDatastore.sh"
+mount_datastore_script="${datastore_ops_dir}/MountDatastore.sh"
+delete_from_datastore_script="${datastore_ops_dir}/DeleteFromDatastore.sh"
+get_from_datastore_script="${datastore_ops_dir}/GetFromDatastore.sh"
+put_to_datastore_script="${datastore_ops_dir}/PutToDatastore.sh"
 
 sync_runtime_dir="${HOME}/runtime/filesystem_sync/${bucket_type}"
 outgoing_staging_dir="${sync_runtime_dir}/outgoing"
