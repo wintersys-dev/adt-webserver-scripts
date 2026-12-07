@@ -162,6 +162,7 @@ then
 
 		if [ -f ${webroot_directory}/wp-config.php ]
 		then
+			ready="0"
 			while [ "${ready}" = "0" ]
 			do
 				if [ "$(${SUDO} -u www-data /usr/local/bin/wp db check --path="${webroot_directory}" | ${GREP} "Success")" != "" ]
