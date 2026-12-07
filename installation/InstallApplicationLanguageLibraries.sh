@@ -93,10 +93,10 @@ then
 	then
 		if [ "${BUILDOS_VERSION}" = "24.04" ] || [ "${BUILDOS_VERSION}" = "26.04" ]
 		then
-			if ( [ "${BUILDOS_VERSION}" = "24.04" ] && [ "${PHP_VERSION}" = "8.3" ] ) || ( [ "${BUILDOS_VERSION}" = "26.04" ] && [ "${PHP_VERSION}" = "8.5" ] )
-			then
-				PHP_VERSION=""
-			fi
+		#	if ( [ "${BUILDOS_VERSION}" = "24.04" ] && [ "${PHP_VERSION}" = "8.3" ] ) || ( [ "${BUILDOS_VERSION}" = "26.04" ] && [ "${PHP_VERSION}" = "8.5" ] )
+	#		then
+	#			PHP_VERSION=""
+	#		fi
 
 			php_application_modules="$(${GREP} "^PHP_MODULES:" ${HOME}/runtime/application.dat | ${SED} 's/^PHP_MODULES://g' | "${SED}" 's/:/ /g')"
 
@@ -116,13 +116,13 @@ then
 
 	if [ "${BUILDOS}" = "debian" ]
 	then
-		if [ "${BUILDOS_VERSION}" = "13" ]
-		then
-			if [ "${BUILDOS_VERSION}" = "13" ] && [ "${PHP_VERSION}" = "8.4" ]
-			then
-				PHP_VERSION=""
-			fi
-		fi
+	#	if [ "${BUILDOS_VERSION}" = "13" ]
+	#	then
+#			if [ "${BUILDOS_VERSION}" = "13" ] && [ "${PHP_VERSION}" = "8.4" ]
+#			then
+#				PHP_VERSION=""
+#			fi
+#		fi
 
 		php_application_modules="$(${GREP} "^PHP_MODULES:" ${HOME}/runtime/application.dat | ${SED} 's/^PHP_MODULES://g' | "${SED}" 's/:/ /g')"
 
