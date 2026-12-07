@@ -60,16 +60,10 @@ check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 check_webserver_is_up_script="${HOME}/webserver/CheckWebserverIsUp.sh"
-accept_ip_addresses_script="${HOME}/webserver/configuration/authenticator/${AUTHENTICATOR_TYPE}/AcceptIPAddresses.sh"
-generate_authentication_emails_script="${HOME}/webserver/configuration/authenticator/${AUTHENTICATOR_TYPE}/GenerateAuthenticationEmails.sh"
-generate_basic_auth_config_script="${HOME}/webserver/configuration/authenticator/${AUTHENTICATOR_TYPE}/GenerateBasicAuthConfig.sh"
-accept_email_addresses_script="${HOME}/webserver/configuration/authenticator/${AUTHENTICATOR_TYPE}/AcceptEmailAddresses.sh"
-generate_authenticator_emails_script="${HOME}/webserver/configuration/authenticator/${AUTHENTICATOR_TYPE}/GenerateAuthenticatorEmails.sh"
 warn_about_ssl_expiry_script="${HOME}/utilities/housekeeping/WarnAboutSSLExpiry.sh"
 check_webroot_immutability_status_script="${HOME}/utilities/security/CheckWebrootImmutabilityStatus.sh"
 remove_old_ip_from_reverse_proxy_ip_list_script="${HOME}/webserver/configuration/reverseproxy/RemoveOldIPFromReverseProxyIPList.sh"
 ensure_reverse_proxy_webserver_i_ps_script="${HOME}/webserver/configuration/reverseproxy/EnsureReverseProxyWebserverIPs.sh"
-allow_authenticator_ip_address_script="${HOME}/services/security/${AUTHENTICATOR_TYPE}/AllowAuthenticatorIPAddress.sh"
 obtain_basic_auth_credentials_script="${HOME}/services/security/basic-auth/ObtainBasicAuthCredentials.sh"
 obtain_emails_script="${HOME}/webserver/configuration/reverseproxy/wire-guard/ObtainEmails.sh"
 generate_server_peer_script="${HOME}/webserver/configuration/reverseproxy/wire-guard/GenerateServerPeer.sh"
@@ -108,6 +102,7 @@ then
 	"${ECHO}" "Error: Resolved HOME directory '${HOME}' is invalid." >&2
 	exit 1
 fi
+
 
 # Verify required configuration helpers exist
 config_extractor="${extract_config_value_script}"
@@ -174,6 +169,13 @@ logging=" >>${HOME}/runtime/logs/crontab/log.out 2>>${HOME}/runtime/logs/crontab
 		*-auth-*)
 			WEBSERVER_CHOICE="$("${config_extractor}" 'WEBSERVERCHOICE')"
 			AUTHENTICATOR_TYPE="$("${config_extractor}" 'AUTHENTICATORTYPE')"
+
+			accept_ip_addresses_script="${HOME}/webserver/configuration/authenticator/${AUTHENTICATOR_TYPE}/AcceptIPAddresses.sh"
+			generate_authentication_emails_script="${HOME}/webserver/configuration/authenticator/${AUTHENTICATOR_TYPE}/GenerateAuthenticationEmails.sh"
+			generate_basic_auth_config_script="${HOME}/webserver/configuration/authenticator/${AUTHENTICATOR_TYPE}/GenerateBasicAuthConfig.sh"
+			accept_email_addresses_script="${HOME}/webserver/configuration/authenticator/${AUTHENTICATOR_TYPE}/AcceptEmailAddresses.sh"	
+			generate_authenticator_emails_script="${HOME}/webserver/configuration/authenticator/${AUTHENTICATOR_TYPE}/GenerateAuthenticatorEmails.sh"	
+			allow_authenticator_ip_address_script="${HOME}/services/security/${AUTHENTICATOR_TYPE}/AllowAuthenticatorIPAddress.sh"
 
 			"${ECHO}" "*/1 * * * * "${check_webserver_is_up_script}" ${WEBSERVER_CHOICE}" >> "${tmp_cron}"
 
