@@ -52,7 +52,6 @@ else
 	exit 1
 fi
 
-list_repository_script="${HOME}/services/git/github/${orchestration_tool}/list_repository.sh"
 
 if [ -z "${1}" ] || [ -z "${2}" ]
 then
@@ -79,6 +78,7 @@ then
 	exit 1
 fi
 
+list_repository_script="${HOME}/services/git/github/${orchestration_tool}/list_repository.sh"
 worker_script="${list_repository_script}"
 
 if [ ! -x "${worker_script}" ]
