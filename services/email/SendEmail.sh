@@ -60,7 +60,6 @@ fi
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 get_public_ip_script="${HOME}/utilities/processing/GetPublicIP.sh"
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
-send_email_script="${HOME}/services/email/${email_util}/SendEmail.sh"
 
 # Verify HOME is set and points to the ADT webserver directory
 if [ -z "${HOME}" ]
@@ -121,6 +120,7 @@ then
 	exit 1
 fi
 
+send_email_script="${HOME}/services/email/${email_util}/SendEmail.sh"
 # Verify email provider sub-driver script exists and is executable before delegating
 provider_script="${send_email_script}"
 
