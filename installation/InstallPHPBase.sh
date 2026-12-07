@@ -161,16 +161,9 @@ then
                         ${CHMOD} 0644 /etc/apt/keyrings/sury-php.gpg
                         ${ECHO} "deb [signed-by=/etc/apt/keyrings/sury-php.gpg] https://packages.sury.org/php/ $(. /etc/os-release && /bin/echo "${VERSION_CODENAME}") main" > /etc/apt/sources.list.d/sury-php.list
                         ${update_command}
-
-                        if [ "${PHP_VERSION}" = "8.4" ]
-                        then
-                                PHP_VERSION=""
-                                ${install_command} php ${tail_options}
-                        else
-                                ${nala_update_command}
-                                ${install_command} php${PHP_VERSION} ${tail_options}
-                                "${UPDATE_ALTERNATIVES}" --set php "${PHP}"${PHP_VERSION}
-                        fi
+                        ${nala_update_command}
+                        ${install_command} php${PHP_VERSION} ${tail_options}
+                        "${UPDATE_ALTERNATIVES}" --set php "${PHP}"${PHP_VERSION}
                 fi
 
                 php_modules="$("${extract_build_style_values_script}" "PHP" "stripped" | ${SED} 's/|.*//g')"
