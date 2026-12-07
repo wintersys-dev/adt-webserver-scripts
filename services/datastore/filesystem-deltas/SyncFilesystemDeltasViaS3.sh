@@ -45,12 +45,7 @@ fi
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 manage_task_lock_script="${HOME}/utilities/remote/ManageTaskLock.sh"
 enforce_permissions_script="${HOME}/security/EnforcePermissions.sh"
-datastore_cache_script="${datastore_ops_dir}/DatastoreCache.sh"
-list_from_datastore_script="${datastore_ops_dir}/ListFromDatastore.sh"
-mount_datastore_script="${datastore_ops_dir}/MountDatastore.sh"
-get_from_datastore_script="${datastore_ops_dir}/GetFromDatastore.sh"
-delete_from_datastore_script="${datastore_ops_dir}/DeleteFromDatastore.sh"
-put_to_datastore_script="${datastore_ops_dir}/PutToDatastore.sh"
+
 
 operation_mode="${1}"
 webroot_dir="${2%/}"
@@ -66,6 +61,13 @@ extract_config_script="${extract_config_value_script}"
 task_lock_script="${manage_task_lock_script}"
 enforce_perms_script="${enforce_permissions_script}"
 cache_script="${datastore_cache_script}"
+
+datastore_cache_script="${datastore_ops_dir}/DatastoreCache.sh"
+list_from_datastore_script="${datastore_ops_dir}/ListFromDatastore.sh"
+mount_datastore_script="${datastore_ops_dir}/MountDatastore.sh"
+get_from_datastore_script="${datastore_ops_dir}/GetFromDatastore.sh"
+delete_from_datastore_script="${datastore_ops_dir}/DeleteFromDatastore.sh"
+put_to_datastore_script="${datastore_ops_dir}/PutToDatastore.sh"
 
 sync_runtime_dir="${HOME}/runtime/filesystem_sync_s3/${bucket_type}"
 outgoing_staging_dir="${sync_runtime_dir}/outgoing"
