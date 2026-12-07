@@ -45,11 +45,6 @@ list_from_datastore_script="${HOME}/services/datastore/config/wrapper/ListFromDa
 get_ip_script="${HOME}/utilities/processing/GetIP.sh"
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 manage_task_lock_script="${HOME}/utilities/remote/ManageTaskLock.sh"
-mount_datastore_script="${datastore_ops}/MountDatastore.sh"
-list_from_datastore_script_2="${datastore_ops}/ListFromDatastore.sh"
-move_datastore_object_script="${datastore_ops}/MoveDatastoreObject.sh"
-put_to_datastore_script="${datastore_ops}/PutToDatastore.sh"
-delete_from_datastore_script="${datastore_ops}/DeleteFromDatastore.sh"
 verify_backup_present_script="${HOME}/application/backup/VerifyBackupPresent.sh"
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 sync_webroot_deltas_script="${HOME}/services/datastore/filesystems-sync/SyncWebrootDeltas.sh"
@@ -154,6 +149,12 @@ esac
 
 bucket_suffix="${period}${provider_id}"
 datastore_ops="${HOME}/services/datastore/operations"
+
+mount_datastore_script="${datastore_ops}/MountDatastore.sh"
+list_from_datastore_script_2="${datastore_ops}/ListFromDatastore.sh"
+move_datastore_object_script="${datastore_ops}/MoveDatastoreObject.sh"
+put_to_datastore_script="${datastore_ops}/PutToDatastore.sh"
+delete_from_datastore_script="${datastore_ops}/DeleteFromDatastore.sh"
 
 lock_script="${manage_task_lock_script}"
 lock_name="webroot-backup-${bucket_suffix}"
