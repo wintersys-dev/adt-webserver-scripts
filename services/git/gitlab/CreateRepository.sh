@@ -52,8 +52,6 @@ else
 	exit 1
 fi
 
-create_repository_script="${HOME}/services/git/gitlab/${orchestration_tool}/create_repository.sh"
-
 # Input validation
 if [ -z "${1}" ] || [ -z "${2}" ]
 then
@@ -80,6 +78,7 @@ then
 	exit 1
 fi
 
+create_repository_script="${HOME}/services/git/gitlab/${orchestration_tool}/create_repository.sh"
 # Temporary disable set -e to evaluate curl transaction pipeline failures manually
 set +e
 response="$("${create_repository_script}" "${repository_owner}" "${repository_name}")"
