@@ -23,9 +23,10 @@
 ############################################################################
 
 HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/helpers/services/Environment.sh" ] && . "${HOME}/helpers/services/Environment.sh"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
 if command -v shellcheck >/dev/null 2>&1
 then
-	find "${HOME}" -path '*/.git' -prune -o -type f -name '*.sh' -exec shellcheck -s sh -S error {} +
+	"${FIND}" "${HOME}" \( -path '*/.git' -o -path "${HOME}/runtime" \) -prune -o -type f -name '*.sh' -exec shellcheck -s sh -S error {} +
 fi
+
