@@ -76,7 +76,7 @@ then
 fi
 
 WEBSITE_URL="$("${extract_config_value_script}" 'WEBSITEURL')"
-BUILD_ARCHIVE_CHOICE="$("${extract_config_value_script}" 'BUILDARCHIVECHOICE')"
+BUILD_ARCHIVE_CHOICE="$("${extract_config_value_script}" 'BUILDARCHIVECHOICE' | ${TR} '[:upper:]' '[:lower:]')"
 BUILDOS="$("${extract_config_value_script}" 'BUILDOS')"
 PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION')"
 WEBSITE_SUBDOMAIN="$(${ECHO} ${WEBSITE_URL} | ${AWK} -F'.' '{print $1}')"
