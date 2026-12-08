@@ -221,24 +221,24 @@ fi
 
 "${SED}" '/#XXXX.*/d' /etc/apache2/sites-available/${WEBSITE_NAME}
 
-MAX_RETRIES=5
-RETRY_COUNT=0
+#MAX_RETRIES=5
+#RETRY_COUNT=0
 
-while ! "${run_service_command_script}" apache2 restart
-do
-    RETRY_COUNT=$((RETRY_COUNT + 1))
+#while ! "${run_service_command_script}" apache2 restart
+#do
+#    RETRY_COUNT=$((RETRY_COUNT + 1))#
+#
+ #   if [ "${RETRY_COUNT}" -ge "${MAX_RETRIES}" ]
+	#then
+   #     "${ECHO}" "ERROR: Failed to restart apache2 after ${MAX_RETRIES} attempts."
+   #     exit 1
+   # fi
+#
+#    "${ECHO}" "WARNING: Failed to restart apache2. Attempt ${RETRY_COUNT}/${MAX_RETRIES}. Retrying in 5 seconds..."
+#    sleep 5
+#done
 
-    if [ "${RETRY_COUNT}" -ge "${MAX_RETRIES}" ]
-	then
-        "${ECHO}" "ERROR: Failed to restart apache2 after ${MAX_RETRIES} attempts."
-        exit 1
-    fi
-
-    "${ECHO}" "WARNING: Failed to restart apache2. Attempt ${RETRY_COUNT}/${MAX_RETRIES}. Retrying in 5 seconds..."
-    sleep 5
-done
-
-"${ECHO}" "SUCCESS: apache2 restarted successfully."
+#"${ECHO}" "SUCCESS: apache2 restarted successfully."
 
 #${HOME}/services/dns/TrustRemoteProxy.sh
 "${send_email_script}" "THE APACHE WEBSERVER HAS BEEN INSTALLED" "Apache webserver built from repositories is installed and primed" "INFO"
