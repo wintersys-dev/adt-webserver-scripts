@@ -4,7 +4,7 @@
 #:              indexes them via pluggable drivers (db|s3) with SHA-256 verification, and replays peer deltas.
 #: Author:      Peter Winter
 #: Date:        16/12/2026
-#: Version:     2.0
+#: Version:     1.0
 #:
 #: Usage:       SyncFilesystemDeltas.sh <db|s3> <sync|housekeep|reset> "<webroot_dir>" [bucket_type] [retention_days]
 #:              SyncFilesystemDeltas.sh [-h|--help]
@@ -135,3 +135,178 @@ then
 	release_dist_lock "fs-${index_backend}-housekeep-${bucket_type}"
 	exit 0
 fi
+
+[ ! -f "${HOME}/runtime/WEBSERVER_READY" ] && exit 0
+
+exec 9>"${sync_runtime_dir}/.sync.lock"
+"${FLOCK}" -n 9 || exit 0
+
+rsync_exclude_list="${outgoing_staging_dir}/.excludes.$$"
+pending_deltas_file="${sync_runtime_dir}/.pending_rows.$$"
+peer_tar_list="${incoming_staging_dir}/.tar_items.$$"
+downloaded_package=""
+staged_prefix=""
+del_files_list=""
+trap '/bin/rm -f "${rsync_exclude_list}" "${pending_deltas_file}" "${peer_tar_list}" "${downloaded_package}" "${del_files_list}" "${incoming_staging_dir}/index.manifest" "${outgoing_staging_dir}/index.manifest" ${staged_prefix:+"${staged_prefix}"*}' EXIT INT TERM
+
+mount_bucket || exit 1
+
+: > "${rsync_exclude_list}"
+[ -f "${outgoing_staging_dir}/exclusion_list.dat" ] && "${CAT}" "${outgoing_staging_dir}/exclusion_list.dat" >> "${rsync_exclude_list}"
+for mounted_path in $("${extract_config_script}" 'DIRECTORIES_TO_MOUNT' 2>/dev/null | "${TR}" ':' ' ')
+do
+	rel_mount="${mounted_path#${webroot_dir}/}"; rel_mount="${rel_mount#/}"; rel_mount="${rel_mount%/}"
+	[ -n "${rel_mount}" ] && "${ECHO}" "/${rel_mount}/" >> "${rsync_exclude_list}"
+done
+
+# STEP 1: Replay ordered peer deltas
+last_applied_delta_id="0"
+[ -f "${last_applied_id_file}" ] && last_applied_delta_id="$(${CAT} "${last_applied_id_file}" 2>/dev/null || ${ECHO} "0")"
+case "${last_applied_delta_id}" in ''|*[!0-9]*) last_applied_delta_id="0" ;; esac
+
+max_index_id="$(index_get_max_id)"
+case "${max_index_id}" in ''|*[!0-9]*) max_index_id="${last_applied_delta_id}" ;; esac
+[ "${max_index_id}" -lt "${last_applied_delta_id}" ] && { last_applied_delta_id="0"; "${ECHO}" "0" > "${last_applied_id_file}"; }
+
+index_fetch_pending "${last_applied_delta_id}" "${pending_deltas_file}"
+
+if [ -s "${pending_deltas_file}" ]
+then
+	peer_delta_applied="0"
+	tab_delimiter="$(${PRINTF} '\t')"
+
+	force_replay_self="0"
+	[ -f "${sync_runtime_dir}/.reinstalled" ] && force_replay_self="1"
+
+	while IFS="${tab_delimiter}" read -r delta_id origin_hostname delta_op_type datastore_key expected_sha256
+	do
+		[ -z "${delta_id}" ] && continue
+		if [ "${origin_hostname}" != "${local_hostname}" ] || [ "${force_replay_self}" = "1" ]
+		then
+			downloaded_package="${incoming_staging_dir}/$(${BASENAME} "${datastore_key}")"
+			"${RM}" -f "${downloaded_package}"
+			"${get_from_datastore_script}" "${bucket_type}" "${datastore_key}" "${incoming_staging_dir}" "${webroot_dir}"
+			[ ! -f "${downloaded_package}" ] && exit 1
+
+			if [ -n "${expected_sha256}" ] && [ "${expected_sha256}" != "NULL" ] && [ "$(compute_sha256 "${downloaded_package}")" != "${expected_sha256}" ]
+			then
+				"${ECHO}" "Error: SHA-256 mismatch on delta ${delta_id}" >&2
+				exit 1
+			fi
+
+			if [ "${delta_op_type}" = "DEL" ]
+			then
+				del_files_list="${incoming_staging_dir}/.del_files.$$"
+				: > "${del_files_list}"
+
+				while IFS= read -r deleted_target
+				do
+					case "${deleted_target}" in
+						DIR:"${webroot_dir}"/*)
+							d_path="${deleted_target#DIR:}"; d_path="${d_path%/}"
+							[ -d "${d_path}" ] && [ ! -L "${d_path}" ] && "${RM}" -rf "${d_path}"
+							[ -d "${shadow_webroot_dir}/${d_path#${webroot_dir}/}" ] && "${RM}" -rf "${shadow_webroot_dir}/${d_path#${webroot_dir}/}" ;;
+						"${webroot_dir}"/*)
+							printf '%s\0%s\0' "${deleted_target}" "${shadow_webroot_dir}/${deleted_target#${webroot_dir}/}" >> "${del_files_list}" ;;
+					esac
+				done < "${downloaded_package}"
+
+				if [ -s "${del_files_list}" ]
+				then
+					"${XARGS:-xargs}" -0 -r "${RM}" -f < "${del_files_list}"
+				fi
+				"${RM}" -f "${del_files_list}"
+			elif [ "${delta_op_type}" = "ADD" ]
+			then
+				"${TAR}" -xzf "${downloaded_package}" -C / --no-same-owner --owner=www-data --group=www-data || exit 1
+				if [ -d "${shadow_webroot_dir}" ]
+				then
+					"${TAR}" -tzf "${downloaded_package}" | "${SED}" "s|^${webroot_dir#/}/||; s|^/||" > "${peer_tar_list}"
+					[ -s "${peer_tar_list}" ] && "${RSYNC}" -a --ignore-missing-args --exclude-from="${rsync_exclude_list}" --files-from="${peer_tar_list}" "${webroot_dir}/" "${shadow_webroot_dir}/"
+				fi
+			else
+				exit 1
+			fi
+			"${RM}" -f "${downloaded_package}"
+			peer_delta_applied="1"
+		fi
+		"${ECHO}" "${delta_id}" > "${last_applied_id_file}"
+	done < "${pending_deltas_file}"
+
+	[ "${peer_delta_applied}" = "1" ] && [ -x "${enforce_perms_script}" ] && "${enforce_perms_script}" "webroot-only"
+fi
+"${RM}" -f "${sync_runtime_dir}/.reinstalled"
+
+# STEP 2: Capture & publish local deltas
+if [ ! -d "${shadow_webroot_dir}" ]
+then
+	"${MKDIR}" -p "${shadow_webroot_dir}"
+	"${RSYNC}" -a --exclude-from="${rsync_exclude_list}" "${webroot_dir}/" "${shadow_webroot_dir}/"
+	exit 0
+fi
+
+current_epoch="$(${DATE} +%s)"
+staged_prefix="${outgoing_staging_dir}/delta.${local_hostname}.${current_epoch}.$(${SHUF} -i1000-9999 -n1)"
+staged_add_rel="${staged_prefix}.add.rel"
+staged_add_tar="${staged_prefix}.add.tar.gz"
+staged_del_log="${staged_prefix}.del.log"
+: > "${staged_add_rel}"; : > "${staged_del_log}"
+
+"${RSYNC}" -rli --checksum --dry-run --exclude-from="${rsync_exclude_list}" "${webroot_dir}/" "${shadow_webroot_dir}/" | \
+"${AWK}" '/^(>f|>L|cL|cd)/ { print substr($0, 13) }' | \
+while IFS= read -r rel_path
+do
+	rel_path="${rel_path%/}"
+	[ -n "${rel_path}" ] && { [ -L "${webroot_dir}/${rel_path}" ] || [ -f "${webroot_dir}/${rel_path}" ] || [ -d "${webroot_dir}/${rel_path}" ]; } && "${ECHO}" "${rel_path}" >> "${staged_add_rel}"
+done
+
+"${RSYNC}" -rli --dry-run --delete --exclude-from="${rsync_exclude_list}" "${webroot_dir}/" "${shadow_webroot_dir}/" | \
+"${AWK}" '/^\*deleting / { path = substr($0, 13); sub(/\/$/, "", path); if (path != "") print path }' | "${SORT}" | \
+"${AWK}" 'NR == 1 { prev = $0 "/"; print; next } index($0, prev) != 1 { prev = $0 "/"; print }' | \
+while IFS= read -r rel_path
+do
+	if [ -d "${shadow_webroot_dir}/${rel_path}" ] && [ ! -L "${shadow_webroot_dir}/${rel_path}" ]
+	then
+		"${ECHO}" "DIR:${webroot_dir}/${rel_path}" >> "${staged_del_log}"
+	else
+		"${ECHO}" "${webroot_dir}/${rel_path}" >> "${staged_del_log}"
+	fi
+done
+
+publish_delta() {
+	op_type="${1}"; pkg_file="${2}"
+	pkg_sha="$(compute_sha256 "${pkg_file}")"
+	s3_key="filesystem-sync/${bucket_type}/$(${BASENAME} "${pkg_file}")"
+	[ -z "${pkg_sha}" ] && return 1
+	"${put_to_datastore_script}" "${bucket_type}" "${pkg_file}" "filesystem-sync/${bucket_type}/" "distributed" "no" "${webroot_dir}" || return 1
+	if ! index_publish_delta "${op_type}" "${s3_key}" "${pkg_sha}" "${current_epoch}"
+	then
+		"${delete_from_datastore_script}" "${bucket_type}" "${s3_key}" "distributed" "${webroot_dir}" >/dev/null 2>&1 || true
+		return 1
+	fi
+	return 0
+}
+
+if [ -s "${staged_del_log}" ] && publish_delta "DEL" "${staged_del_log}"
+then
+	while IFS= read -r target_entry
+	do
+		case "${target_entry}" in
+			DIR:*) "${RM}" -rf "${shadow_webroot_dir}/${target_entry#DIR:${webroot_dir}/}" ;;
+			*)     "${RM}" -f  "${shadow_webroot_dir}/${target_entry#${webroot_dir}/}" ;;
+		esac
+	done < "${staged_del_log}"
+fi
+
+if [ -s "${staged_add_rel}" ]
+then
+	"${SED}" "s|^|${webroot_dir}/|" "${staged_add_rel}" > "${staged_add_rel}.full"
+	if "${TAR}" --no-recursion --ignore-failed-read --verbatim-files-from -czf "${staged_add_tar}" -T "${staged_add_rel}.full" 2>/dev/null && [ -s "${staged_add_tar}" ]
+	then
+		publish_delta "ADD" "${staged_add_tar}" && \
+		"${RSYNC}" -a --ignore-missing-args --files-from="${staged_add_rel}" "${webroot_dir}/" "${shadow_webroot_dir}/"
+	fi
+fi
+
+exit 0
+
