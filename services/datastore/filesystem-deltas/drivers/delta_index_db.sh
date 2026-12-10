@@ -1,5 +1,26 @@
 #!/bin/sh
-# Driver: Database-backed delta index (PostgreSQL / MySQL) for SyncFilesystemDeltas.sh
+#: Name:        delta_index_db.sh
+#: Purpose:     Database-backed delta index driver (PostgreSQL / MySQL) for SyncFilesystemDeltas.sh.
+#: Author:      Peter Winter
+#: Date:        16/12/2026
+#: Version:     1.0
+#:
+#: Usage:       Sourced by SyncFilesystemDeltas.sh when using the 'db' index backend.
+###################################################################################
+# License Agreement:
+# This file is part of The Wintersys Agile Deployment Toolkit.
+# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+# You should have received a copy of the GNU General Public License
+# along with The Wintersys Agile Deployment Toolkit.  If not, see <http://gnu.org>.
+############################################################################
+
 
 connect_to_remote_postgres_script="${HOME}/utilities/remote/ConnectToRemotePostgres.sh"
 connect_to_remote_my_sql_script="${HOME}/utilities/remote/ConnectToRemoteMySQL.sh"
