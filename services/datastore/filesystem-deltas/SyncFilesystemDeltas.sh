@@ -54,7 +54,7 @@ then
 	exit 1
 fi
 
-driver_script="${HOME}/providerscripts/webserver/drivers/delta_index_${index_backend}.sh"
+driver_script="${HOME}/services/datastore/filesystem-deltas/drivers/delta_index_${index_backend}.sh"
 if [ ! -r "${driver_script}" ]
 then
 	"${ECHO}" "Error: Unknown or unreadable index driver '${index_backend}' (${driver_script})" >&2
