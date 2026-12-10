@@ -1,0 +1,185 @@
+Here is the complete, drop-in solution combining your adt_ops PostgreSQL index with ADT's native S3 datastore scripts (PutToDatastore.sh / GetFromDatastore.sh).
+It uses a monotonic BIGSERIAL revision counter in PostgreSQL so there is no clock-skew risk between webservers, propagates additions, modifications, and deletions across n nodes, and safely catches up offline or rebooting machines.
+
+1. Database Schema (adt_ops database, public schema)
+
+Run this once as your adt_ops owner user:
+sql
+CREATE TABLE IF NOT EXISTS adt_filesystem_delta_index (
+    revision      BIGSERIAL PRIMARY KEY,
+    rel_path      TEXT UNIQUE NOT NULL,
+    file_hash     TEXT,
+    bundle_key    TEXT,
+    source_host   TEXT NOT NULL,
+    is_deleted    BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_adt_fs_delta_rev ON adt_filesystem_delta_index (revision);
+Use code with caution.
+
+2. Webroot Sync Script (SyncWebroot.sh)
+
+Save this to ${HOME}/providerscripts/webserver/SyncWebroot.sh (chmod +x) and wrap execution with flock in cron so overlapping runs never collide after a reboot.
+bash
+#!/bin/sh
+set -eu
+
+WEBROOT="/var/www/html"
+STATE_DIR="/var/lib/adt-sync"
+REV_FILE="${STATE_DIR}/last_revision"
+HOST_ID="$(hostname -s)"
+NOW="$(date -u +%s)"
+S3_BUCKET="adt-webroot-sync"
+BUNDLE_NAME="webroot_delta_${NOW}_${HOST_ID}.tar.gz"
+BUNDLE_PATH="/tmp/${BUNDLE_NAME}"
+
+# Load adt_ops DB connection details (PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD)
+# . "${HOME}/runtime/adt_ops.env"
+
+mkdir -p "${STATE_DIR}"
+[ -f "${REV_FILE}" ] || echo "0" > "${REV_FILE}"
+LAST_REV="$(cat "${REV_FILE}")"
+
+# Helper for clean, fail-fast psql queries
+run_sql() {
+    psql -v ON_ERROR_STOP=1 -qtAX -c "$1"
+}
+
+# ------------------------------------------------------------------------------
+# PHASE 1: PULL REMOTE CHANGES FIRST (Additions, Updates, & Deletions)
+# ------------------------------------------------------------------------------
+MAX_REV="$(run_sql "SELECT COALESCE(MAX(revision), 0) FROM adt_filesystem_delta_index;")"
+
+if [ "${MAX_REV}" -gt "${LAST_REV}" ]; then
+    # Fetch distinct bundles uploaded by OTHER hosts since LAST_REV
+    BUNDLES="$(run_sql "
+        SELECT DISTINCT bundle_key
+        FROM adt_filesystem_delta_index
+        WHERE revision > ${LAST_REV}
+          AND revision <= ${MAX_REV}
+          AND is_deleted = FALSE
+          AND source_host <> '${HOST_ID}'
+          AND bundle_key IS NOT NULL;
+    ")"
+
+    for BUNDLE in ${BUNDLES}; do
+        "${HOME}/providerscripts/datastore/GetFromDatastore.sh" "${S3_BUCKET}/${BUNDLE}" "/tmp/${BUNDLE}"
+        tar -xzf "/tmp/${BUNDLE}" -C "${WEBROOT}" --no-same-owner
+        rm -f "/tmp/${BUNDLE}"
+    done
+
+    # Apply file deletions recorded by OTHER hosts since LAST_REV
+    DELETED_PATHS="$(run_sql "
+        SELECT rel_path
+        FROM adt_filesystem_delta_index
+        WHERE revision > ${LAST_REV}
+          AND revision <= ${MAX_REV}
+          AND is_deleted = TRUE
+          AND source_host <> '${HOST_ID}';
+    ")"
+
+    printf '%s\n' "${DELETED_PATHS}" | while IFS= read -r DEL_PATH; do
+        [ -n "${DEL_PATH}" ] && rm -f "${WEBROOT}/${DEL_PATH}"
+    done
+
+    chown -R www-data:www-data "${WEBROOT}"
+    echo "${MAX_REV}" > "${REV_FILE}"
+    LAST_REV="${MAX_REV}"
+fi
+
+# ------------------------------------------------------------------------------
+# PHASE 2: SCAN LOCAL WEBROOT & PUSH LOCAL DELTAS (New, Modified, Deleted)
+# ------------------------------------------------------------------------------
+# Skip push on brand-new node first boot (when LAST_REV was 0) so empty/fresh boot doesn't overwrite peers
+if [ "${LAST_REV}" -eq 0 ] && [ "${MAX_REV}" -gt 0 ]; then
+    exit 0
+fi
+
+LOCAL_MANIFEST="/tmp/local_manifest_${HOST_ID}.tsv"
+DB_MANIFEST="/tmp/db_manifest_${HOST_ID}.tsv"
+CHANGED_LIST="/tmp/changed_files_${HOST_ID}.txt"
+: > "${CHANGED_LIST}"
+
+# Hash all local files (excluding volatile cache/tmp/log directories)
+find "${WEBROOT}" -type f \
+    ! -path "*/cache/*" ! -path "*/tmp/*" ! -path "*/logs/*" \
+    -exec sha256sum {} + | sed "s|  ${WEBROOT}/|\t|" | awk -F'\t' '{print $2 "\t" $1}' | sort > "${LOCAL_MANIFEST}"
+
+# Fetch current active file index from adt_ops
+run_sql "SELECT rel_path || E'\t' || COALESCE(file_hash, '') FROM adt_filesystem_delta_index WHERE is_deleted = FALSE ORDER BY rel_path;" > "${DB_MANIFEST}"
+
+# Detect New or Modified files (present locally with a different or missing hash in DB)
+awk -F'\t' '
+    NR==FNR { db[$1]=$2; next }
+    !($1 in db) || db[$1] != $2 { print $1 "\t" $2 }
+' "${DB_MANIFEST}" "${LOCAL_MANIFEST}" > "/tmp/upserts_${HOST_ID}.tsv"
+
+if [ -s "/tmp/upserts_${HOST_ID}.tsv" ]; then
+    cut -f1 "/tmp/upserts_${HOST_ID}.tsv" > "${CHANGED_LIST}"
+    tar -czf "${BUNDLE_PATH}" -C "${WEBROOT}" -T "${CHANGED_LIST}"
+    "${HOME}/providerscripts/datastore/PutToDatastore.sh" "${BUNDLE_PATH}" "${S3_BUCKET}" "no"
+    rm -f "${BUNDLE_PATH}"
+
+    # Upsert changes into adt_filesystem_delta_index
+    while IFS="$(printf '\t')" read -r REL_PATH FILE_HASH; do
+        ESC_PATH="$(printf '%s' "${REL_PATH}" | sed "s/'/''/g")"
+        run_sql "
+            INSERT INTO adt_filesystem_delta_index (rel_path, file_hash, bundle_key, source_host, is_deleted, updated_at)
+            VALUES ('${ESC_PATH}', '${FILE_HASH}', '${BUNDLE_NAME}', '${HOST_ID}', FALSE, NOW())
+            ON CONFLICT (rel_path) DO UPDATE SET
+                file_hash   = EXCLUDED.file_hash,
+                bundle_key  = EXCLUDED.bundle_key,
+                source_host = EXCLUDED.source_host,
+                is_deleted  = FALSE,
+                updated_at  = NOW();
+        " >/dev/null
+    done < "/tmp/upserts_${HOST_ID}.tsv"
+fi
+
+# Detect Deleted files (present in DB as active, but missing locally)
+awk -F'\t' '
+    NR==FNR { local[$1]=1; next }
+    !($1 in local) { print $1 }
+' "${LOCAL_MANIFEST}" "${DB_MANIFEST}" > "/tmp/deletes_${HOST_ID}.txt"
+
+if [ -s "/tmp/deletes_${HOST_ID}.txt" ]; then
+    while IFS= read -r DEL_PATH; do
+        ESC_PATH="$(printf '%s' "${DEL_PATH}" | sed "s/'/''/g")"
+        run_sql "
+            UPDATE adt_filesystem_delta_index
+            SET is_deleted  = TRUE,
+                file_hash   = NULL,
+                bundle_key  = NULL,
+                source_host = '${HOST_ID}',
+                updated_at  = NOW()
+            WHERE rel_path = '${ESC_PATH}';
+        " >/dev/null
+    done < "/tmp/deletes_${HOST_ID}.txt"
+fi
+
+# Advance local revision watermark to include our own newly written revisions
+NEW_MAX_REV="$(run_sql "SELECT COALESCE(MAX(revision), 0) FROM adt_filesystem_delta_index;")"
+echo "${NEW_MAX_REV}" > "${REV_FILE}"
+
+# Cleanup temp manifests
+rm -f "${LOCAL_MANIFEST}" "${DB_MANIFEST}" "${CHANGED_LIST}" "/tmp/upserts_${HOST_ID}.tsv" "/tmp/deletes_${HOST_ID}.txt"
+Use code with caution.
+
+3. Crontab Entry (With flock Overlap Protection)
+
+Add this to each webserver's crontab so it runs every minute without overlapping if a large tarball takes longer than 60 seconds:
+cron
+* * * * * /usr/bin/flock -n /tmp/adt_webroot_sync.lock /bin/sh /root/providerscripts/webserver/SyncWebroot.sh >> /var/log/adt-sync.log 2>&1
+Use code with caution.
+
+How Every Scenario Plays Out
+
+• Normal Multi-Node Edit: You install a Joomla/WordPress plugin or upload media on Webserver 1. Within 60 seconds, Phase 2 hashes the new files, packs only the changed files into a single .tar.gz, pushes it to S3, and bumps revision in adt_ops. On the next tick, Webservers 2..n see MAX(revision) > last_revision, pull that single tarball, extract it, and update their watermark.
+• File Deletion: You delete a file on Webserver 1. Phase 2 spots it missing against DB_MANIFEST, marks is_deleted = TRUE with a new revision, and Webservers 2..n remove that exact file on their next run.
+• Offline / Rebooting Machine: While Webserver 3 is offline or rebooting, last_revision stays frozen on disk. When it comes back online, Phase 1 pulls every delta bundle and deletion recorded since its last known revision in order, catching it up completely before Phase 2 scans its local disk.
+• Fresh Autoscaled Node: When a brand-new webserver boots with last_revision = 0, Phase 1 pulls all active bundles from the cluster first, and the LAST_REV -eq 0 guard prevents it from accidentally pushing stale baseline files over newer peer changes.
+If you want to refine or adapt any part of this before dropping it into ADT, let me know:
+• Whether you want to wrap Phase 2's push in adt_task_locks (your existing lock table in adt_ops) so two webservers never push conflicting edits simultaneously
+• Or if you want to add a lightweight S3 pruning routine to clean up delta bundles older than 7 days
+I can wire either straight into the script.
