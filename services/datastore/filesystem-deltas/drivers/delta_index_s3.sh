@@ -1,5 +1,26 @@
 #!/bin/sh
-# Driver: S3 manifest-backed delta index for SyncFilesystemDeltas.sh
+#: Name:        delta_index_s3.sh
+#: Purpose:     S3 manifest-backed delta index driver for SyncFilesystemDeltas.sh.
+#: Author:      Peter Winter
+#: Date:        16/12/2026
+#: Version:     1.0
+#:
+#: Usage:       Sourced by SyncFilesystemDeltas.sh when using the 's3' index backend.
+###################################################################################
+# License Agreement:
+# This file is part of The Wintersys Agile Deployment Toolkit.
+# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+# You should have received a copy of the GNU General Public License
+# along with The Wintersys Agile Deployment Toolkit.  If not, see <http://gnu.org>.
+############################################################################
+
 
 datastore_cache_script="${datastore_ops_dir}/DatastoreCache.sh"
 cache_script="${datastore_cache_script}"
