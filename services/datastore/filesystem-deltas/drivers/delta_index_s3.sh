@@ -21,7 +21,6 @@
 # along with The Wintersys Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
 
-
 datastore_cache_script="${datastore_ops_dir}/DatastoreCache.sh"
 cache_script="${datastore_cache_script}"
 s3_prefix="filesystem-sync/${bucket_type}"
