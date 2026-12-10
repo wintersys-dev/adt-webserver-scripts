@@ -20,21 +20,6 @@
 # You should have received a copy of the GNU General Public License
 # along with The Wintersys Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -e
-if [ -r /home/homedir.dat ]
-then
-	HOME="$(cat /home/homedir.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
-else
-	"${ECHO}" "Error: Neither /home/homedir.dat nor /home/buildhome.dat found" >&2
-	exit 1
-fi
 
 
 connect_to_remote_postgres_script="${HOME}/utilities/remote/ConnectToRemotePostgres.sh"
