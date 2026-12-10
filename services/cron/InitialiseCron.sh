@@ -262,7 +262,7 @@ logging=" >>${HOME}/runtime/logs/crontab/log.out 2>>${HOME}/runtime/logs/crontab
 			if [ "$("${config_checker}" "SYNCWEBROOTS:1")" = "1" ]
 			then
 				"${ECHO}" "@reboot "${sync_filesystem_deltas_script}" s3 sync '/var/www/html' 'webroot-sync' ${logging}" >> "${tmp_cron}"
-				"${ECHO}" "*/1 * * * * end=\$(( \$(${DATE} +\\%s) + 55 )); while [ \"\$(${DATE} +\\%s)\" -lt \"\${end}\" ]; do "${sync_filesystem_deltas_script}" s3 sync '/var/www/html' 'webroot-sync' ${logging}; "${SLEEP}" 5; done; "${sync_filesystem_deltas_script}" s3 housekeep '/var/www/html' 'webroot-sync' >/dev/null 2>&1" >> "${tmp_cron}"
+				"${ECHO}" "*/1 * * * * end=\$(( \$(${DATE} +\\%s) + 55 )); while [ \"\$(${DATE} +\\%s)\" -lt \"\${end}\" ]; do "${sync_filesystem_deltas_script}" db sync '/var/www/html' 'webroot-sync' ${logging}; "${SLEEP}" 5; done; "${sync_filesystem_deltas_script}" db housekeep '/var/www/html' 'webroot-sync' >/dev/null 2>&1" >> "${tmp_cron}"
 			fi
 
 			# Scheduled webroot backup jobs
