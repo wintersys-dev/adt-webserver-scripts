@@ -117,11 +117,11 @@ fi
 host_base=$("${GREP}" ^endpoint "$cfg_file" | "${AWK}" -F'=' '{print $NF}' | "${TR}" -d ' ')
 
 set +e
-check_output="$(retry_command ${RCLONE} --config "$cfg_file" --s3-endpoint "$host_base" ls s3: 2>/dev/null)"
-check_status=$?
+#check_output="$(retry_command ${RCLONE} --config "$cfg_file" --s3-endpoint "$host_base" ls s3: 2>/dev/null)"
+#check_status=$?
 
-if [ $check_status -ne 0 ] || [ -z "$check_output" ]
-then
+#if [ $check_status -ne 0 ] || [ -z "$check_output" ]
+#then
 	retry_command "${RCLONE}" --config "$cfg_file" --s3-endpoint "$host_base" mkdir "s3:${datastore_to_mount}" >/dev/null 2>&1
 	mkdir_status=$?
 
@@ -131,7 +131,7 @@ then
 		log_error "rclone failed to create bucket s3:${datastore_to_mount} (Exit code: $mkdir_status)"
 		exit 1
 	fi
-fi
+#fi
 set -e
 
 exit 0
