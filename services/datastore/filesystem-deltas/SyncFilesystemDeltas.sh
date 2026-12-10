@@ -249,29 +249,41 @@ current_epoch="$(${DATE} +%s)"
 staged_prefix="${outgoing_staging_dir}/delta.${local_hostname}.${current_epoch}.$(${SHUF} -i1000-9999 -n1)"
 staged_add_rel="${staged_prefix}.add.rel"
 staged_add_tar="${staged_prefix}.add.tar.gz"
+staged_del_raw="${staged_prefix}.del.raw"
 staged_del_log="${staged_prefix}.del.log"
-: > "${staged_add_rel}"; : > "${staged_del_log}"
+: > "${staged_add_rel}"; : > "${staged_del_raw}"; : > "${staged_del_log}"
 
-"${RSYNC}" -rli --checksum --dry-run --exclude-from="${rsync_exclude_list}" "${webroot_dir}/" "${shadow_webroot_dir}/" | \
-"${AWK}" '/^(>f|>L|cL|cd)/ { print substr($0, 13) }' | \
-while IFS= read -r rel_path
-do
-	rel_path="${rel_path%/}"
-	[ -n "${rel_path}" ] && { [ -L "${webroot_dir}/${rel_path}" ] || [ -f "${webroot_dir}/${rel_path}" ] || [ -d "${webroot_dir}/${rel_path}" ]; } && "${ECHO}" "${rel_path}" >> "${staged_add_rel}"
-done
+# Single-pass rsync: captures additions, checksum modifications, AND deletions in one tree walk
+"${RSYNC}" -rli --checksum --dry-run --delete --exclude-from="${rsync_exclude_list}" "${webroot_dir}/" "${shadow_webroot_dir}/" | \
+"${AWK}" -v add_out="${staged_add_rel}" -v del_out="${staged_del_raw}" '
+	/^\*deleting / {
+		path = substr($0, 13)
+		sub(/\/$/, "", path)
+		if (path != "") print path > del_out
+		next
+	}
+	/^(>f|>L|cL|cd)/ {
+		path = substr($0, 13)
+		sub(/\/$/, "", path)
+		if (path != "") print path > add_out
+	}
+'
 
-"${RSYNC}" -rli --dry-run --delete --exclude-from="${rsync_exclude_list}" "${webroot_dir}/" "${shadow_webroot_dir}/" | \
-"${AWK}" '/^\*deleting / { path = substr($0, 13); sub(/\/$/, "", path); if (path != "") print path }' | "${SORT}" | \
-"${AWK}" 'NR == 1 { prev = $0 "/"; print; next } index($0, prev) != 1 { prev = $0 "/"; print }' | \
-while IFS= read -r rel_path
-do
-	if [ -d "${shadow_webroot_dir}/${rel_path}" ] && [ ! -L "${shadow_webroot_dir}/${rel_path}" ]
-	then
-		"${ECHO}" "DIR:${webroot_dir}/${rel_path}" >> "${staged_del_log}"
-	else
-		"${ECHO}" "${webroot_dir}/${rel_path}" >> "${staged_del_log}"
-	fi
-done
+# Collapse nested deletions into top-level directories and tag DIR: vs file
+if [ -s "${staged_del_raw}" ]
+then
+	"${SORT}" "${staged_del_raw}" | \
+	"${AWK}" 'NR == 1 { prev = $0 "/"; print; next } index($0, prev) != 1 { prev = $0 "/"; print }' | \
+	while IFS= read -r rel_path
+	do
+		if [ -d "${shadow_webroot_dir}/${rel_path}" ] && [ ! -L "${shadow_webroot_dir}/${rel_path}" ]
+		then
+			"${ECHO}" "DIR:${webroot_dir}/${rel_path}" >> "${staged_del_log}"
+		else
+			"${ECHO}" "${webroot_dir}/${rel_path}" >> "${staged_del_log}"
+		fi
+	done
+fi
 
 publish_delta() {
 	op_type="${1}"; pkg_file="${2}"
