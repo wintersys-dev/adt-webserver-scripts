@@ -1,5 +1,5 @@
 #!/bin/sh
-#: Name:        SyncFilesystemsDeltas.sh
+#: Name:        SyncFilesystemDeltas.sh
 #: Purpose:     Backend-agnostic dispatcher for filesystem delta synchronization.
 #:              Routes execution to SyncFilesystemDeltasViaDB.sh or SyncFilesystemDeltasViaS3.sh
 #:              based on the explicit per-call backend parameter.
