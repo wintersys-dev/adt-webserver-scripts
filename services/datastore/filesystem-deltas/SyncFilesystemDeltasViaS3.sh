@@ -222,6 +222,9 @@ then
 
 			if [ "${delta_op_type}" = "DEL" ]
 			then
+				del_files_list="${incoming_staging_dir}/.del_files.$$"
+				: > "${del_files_list}"
+
 				while IFS= read -r deleted_target
 				do
 					case "${deleted_target}" in
@@ -230,9 +233,15 @@ then
 							[ -d "${d_path}" ] && [ ! -L "${d_path}" ] && "${RM}" -rf "${d_path}"
 							[ -d "${shadow_webroot_dir}/${d_path#${webroot_dir}/}" ] && "${RM}" -rf "${shadow_webroot_dir}/${d_path#${webroot_dir}/}" ;;
 						"${webroot_dir}"/*)
-							[ -L "${deleted_target}" ] || [ -f "${deleted_target}" ] && "${RM}" -f "${deleted_target}" "${shadow_webroot_dir}/${deleted_target#${webroot_dir}/}" ;;
+							printf '%s\0%s\0' "${deleted_target}" "${shadow_webroot_dir}/${deleted_target#${webroot_dir}/}" >> "${del_files_list}" ;;
 					esac
 				done < "${downloaded_package}"
+
+				if [ -s "${del_files_list}" ]
+				then
+					"${XARGS:-xargs}" -0 -r "${RM}" -f < "${del_files_list}"
+				fi
+				"${RM}" -f "${del_files_list}"
 			elif [ "${delta_op_type}" = "ADD" ]
 			then
 				"${TAR}" -xzf "${downloaded_package}" -C / --no-same-owner --owner=www-data --group=www-data || exit 1
