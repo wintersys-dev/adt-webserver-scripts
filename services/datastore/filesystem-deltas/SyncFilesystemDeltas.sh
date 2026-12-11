@@ -253,8 +253,8 @@ staged_del_raw="${staged_prefix}.del.raw"
 staged_del_log="${staged_prefix}.del.log"
 : > "${staged_add_rel}"; : > "${staged_del_raw}"; : > "${staged_del_log}"
 
-# Single-pass rsync: captures additions, checksum modifications, AND deletions in one tree walk
-"${RSYNC}" -rli --checksum --dry-run --delete --exclude-from="${rsync_exclude_list}" "${webroot_dir}/" "${shadow_webroot_dir}/" | \
+# Single-pass rsync: captures additions, modifications, AND deletions in one tree walk
+"${RSYNC}" -rli --dry-run --delete --exclude-from="${rsync_exclude_list}" "${webroot_dir}/" "${shadow_webroot_dir}/" | \
 "${AWK}" -v add_out="${staged_add_rel}" -v del_out="${staged_del_raw}" '
 	/^\*deleting / {
 		path = substr($0, 13)
