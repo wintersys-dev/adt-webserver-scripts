@@ -136,6 +136,19 @@ then
 	exit 0
 fi
 
+if [ "${operation_mode}" = "heal" ]
+then
+	exec 9>"${sync_runtime_dir}/.sync.lock"
+	"${FLOCK}" -n 9 || { "${ECHO}" "Sync currently busy, retry in a few seconds" >&2; exit 1; }
+	latest_id="$(index_get_max_id)"
+	case "${latest_id}" in ''|*[!0-9]*) latest_id="0" ;; esac
+	"${ECHO}" "${latest_id}" > "${last_applied_id_file}"
+	"${MKDIR}" -p "${shadow_webroot_dir}"
+	"${RSYNC}" -a --delete "${webroot_dir}/" "${shadow_webroot_dir}/"
+	"${ECHO}" "Node healed: watermark set to ${latest_id} and shadow webroot aligned."
+	exit 0
+fi
+
 [ ! -f "${HOME}/runtime/WEBSERVER_READY" ] && exit 0
 
 exec 9>"${sync_runtime_dir}/.sync.lock"
