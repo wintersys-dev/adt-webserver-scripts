@@ -1,49 +1,58 @@
 # Wintersys Agile Deployment Toolkit — S3 Datastore Subsystem (`services/datastore`)
 
 ## Overview
-The **Datastore Subsystem** provides a unified, cloud-agnostic S3 object-storage abstraction layer across all Wintersys ADT nodes. It decouples application scripts from specific S3 CLI backends (`s5cmd`, `s3cmd`, or `rclone`) and supports multi-endpoint replication, bucket namespace resolution, and a local stale-if-error cache for configuration objects.
+The **Datastore Subsystem** provides a unified, cloud-agnostic S3 object-storage abstraction layer across all Wintersys ADT nodes. It decouples application and provisioning scripts from specific S3 CLI tools (`s5cmd`, `s3cmd`, or `rclone`) while providing multi-endpoint replication, deterministic bucket resolution, and a local stale-if-error cache.
 
 ---
 
-## Architecture (3-Tier Design)
+## Design Philosophy: Why It Works This Way
 
-1. **Public Operations API (`services/datastore/operations/*.sh`):**
-   High-level entry points (`MountDatastore.sh`, `PutToDatastore.sh`, `GetFromDatastore.sh`, `ListFromDatastore.sh`, `MoveDatastoreObject.sh`, `DeleteFromDatastore.sh`) called by toolkit scripts. They resolve target bucket names, check the local cache, and fan out commands across one (`local`) or all (`distributed`) configured S3 endpoints.
-2. **Namespace & Caching Layer (`ResolveBucketName.sh` & `DatastoreCache.sh`):**
-   * `ResolveBucketName.sh` translates logical bucket classifications (`config`, `ssl`, `asset`, `backup-db`, etc.) into deterministic, environment-scoped S3 bucket names.
-   * `DatastoreCache.sh` maintains a local TTL cache (`${HOME}/runtime/datastore_cache`) strictly for the `config` bucket, with **stale-if-error** fallback if an S3 endpoint is temporarily unreachable.
-3. **Backend Execution Drivers (`operations/{s5cmd,s3cmd,rclone}/Perform*.sh`):**
-   Tool-specific drivers selected automatically via `DATASTORETOOL` in build styles. Every driver wraps S3 CLI calls in a 5-attempt exponential/fixed retry loop (`retry_command`, 3s interval) and logs failures to `${HOME}/runtime/logs/datastore/`.
+### 1. S3 as the Universal Control Bus
+Most deployment frameworks rely on brittle point-to-point SSH chains, custom message queues, or vendor-locked orchestration tools to coordinate servers. The Wintersys ADT takes a simpler, more resilient approach: **S3-compatible object storage acts as the single source of truth, state coordinator, and backup vault for the entire fleet.**
+
+* **Stateless, Self-Discovering Nodes:** Servers do not need hardcoded IP lists or service-discovery daemons. When a webserver boots, it writes its own IP marker to the `config` bucket (`PutToDatastore.sh`); when a reverse proxy, autoscaler, or build machine needs the live fleet roster, it reads those markers (`ListFromDatastore.sh`).
+* **Tool-Agnostic Abstraction:** Toolkit scripts never call `s5cmd`, `s3cmd`, or `rclone` directly. They call clean verbs (`PutToDatastore.sh`, `GetFromDatastore.sh`, `ListFromDatastore.sh`), letting you swap the underlying S3 engine across your entire fleet with a single build-style setting.
+* **Resilient by Default:** Every backend driver wraps S3 calls in a 5-attempt retry loop (`retry_command`), and `DatastoreCache.sh` provides **stale-if-error** protection—meaning if an S3 endpoint is temporarily unreachable, nodes fall back to their last known good `config` state instead of failing.
+
+### 2. How It Enables Multi-Region Deployments
+Because `MountDatastore.sh`, `PutToDatastore.sh`, `MoveDatastoreObject.sh`, and `DeleteFromDatastore.sh` support both **`local`** and **`distributed`** execution modes, multi-region replication is built directly into the storage layer:
+
+* **Multi-Endpoint Fan-Out (`distributed` mode):** When multiple pipe-delimited S3 endpoints are configured (`S3ACCESSKEY="key1|key2|key3"` across different regions or cloud providers), `distributed` mode spawns parallel background workers that replicate state markers, certificates, or backups to **every region simultaneously**.
+* **Regional Read Locality (`local` mode):** Reads (`GetFromDatastore.sh` and `ListFromDatastore.sh`) hit the node's primary regional endpoint (`count=1`) and serve repeat lookups from `DatastoreCache.sh` on disk—keeping latency low and cross-region egress costs near zero.
+* **Zero-Friction Regional Failover & Expansion:** Because every region's object store maintains an identical mirror of the `config`, `ssl`, `asset`, and `backup-*` buckets, spinning up a fleet in a second region—or failing over during a regional outage—requires zero manual state migration.
+
+### 3. Why Developers Like Working With It
+* **Zero Vendor Lock-In:** Works identically on AWS S3, Linode Object Storage, DigitalOcean Spaces, Vultr Object Storage, Exoscale SOS, Cloudflare R2, or self-hosted MinIO—and can replicate across two different cloud providers at once.
+* **No Control-Plane Infrastructure to Babysit:** No Consul cluster, etcd ring, or Terraform state backend to maintain. If your S3 bucket is online, your coordination layer is online.
+* **Trivial to Inspect & Debug:** Every active server IP, SSL certificate, lock status, and backup archive is a plain object in S3 that you can inspect directly.
+* **Pure POSIX Portability:** Written in clean `#!/bin/sh` with zero heavy runtime dependencies, running identically on minimal Debian and Ubuntu cloud images out of the box.
+---
+
+## 3-Tier Subsystem Architecture
+
+* **Tier 1 — Public Operations API (`services/datastore/operations/*.sh`):** `MountDatastore.sh`, `PutToDatastore.sh`, `GetFromDatastore.sh`, `ListFromDatastore.sh`, `MoveDatastoreObject.sh`, and `DeleteFromDatastore.sh`.
+* **Tier 2 — Namespace & Cache Layer:** `ResolveBucketName.sh` (deterministic bucket naming) and `DatastoreCache.sh` (local TTL + stale-if-error cache).
+* **Tier 3 — Backend Execution Drivers:** `operations/s5cmd/Perform*`, `operations/s3cmd/Perform*`, and `operations/rclone/Perform*`.
 
 ---
 
 ## Core Operations Reference
 
 ### 1. `MountDatastore.sh`
-Verifies that a target S3 bucket exists and provisions it if missing. Uses a local marker cache (`.mounted_<bucket>_<mode>`) to skip redundant network round-trips once mounted on a node.
+Verifies that a target S3 bucket exists and creates it if missing. Uses a local marker cache (`.mounted_<bucket>_<mode>`) to skip redundant network round-trips once mounted on a node.
 
-* **Usage:**
-  ```sh
-  MountDatastore.sh <bucket_type> <mode> [additional_specifier]
-  ```
+* **Usage:** `MountDatastore.sh <bucket_type> <mode> [additional_specifier]`
 * **Parameters:**
-  * `<bucket_type>`: Logical bucket class (e.g., `config`, `ssl`, `asset`, `backup-db`, `backup-webroot`).
+  * `<bucket_type>`: Logical bucket class (`config`, `ssl`, `asset`, `backup-db`, `backup-webroot`, etc.).
   * `<mode>`: `local` (primary S3 endpoint `1` only) or `distributed` (parallel execution across all `S3ACCESSKEY` endpoints).
   * `[additional_specifier]`: Optional suffix (e.g., `hourly`, `daily`, or explicit bucket name in `ad-hoc` mode).
 * **Example:**
-  ```sh
-  "\${HOME}/services/datastore/operations/MountDatastore.sh" "config" "distributed"
-  ```
-
----
+  `"${HOME}/services/datastore/operations/MountDatastore.sh" "config" "distributed"`
 
 ### 2. `PutToDatastore.sh`
 Uploads a local file—or creates and uploads an empty virtual state marker if the local file does not exist—to S3, updates the local `config` cache, and optionally deletes the local source file.
 
-* **Usage:**
-  ```sh
-  PutToDatastore.sh <bucket_type> <file_to_put> <place_to_put> <mode> <delete> [additional_specifier]
-  ```
+* **Usage:** `PutToDatastore.sh <bucket_type> <file_to_put> <place_to_put> <mode> <delete> [additional_specifier]`
 * **Parameters:**
   * `<bucket_type>`: Target bucket classification.
   * `<file_to_put>`: Local file path, or a virtual marker filename (auto-created in `${HOME}/runtime/datastore_workarea/`).
@@ -52,79 +61,40 @@ Uploads a local file—or creates and uploads an empty virtual state marker if t
   * `<delete>`: `yes` (delete local source file after upload) or `no` (keep local file).
   * `[additional_specifier]`: Optional bucket suffix.
 * **Examples:**
-  ```sh
-  # Upload a virtual state marker to bucket root across all endpoints
-  "\${HOME}/services/datastore/operations/PutToDatastore.sh" "config" "INSTALLED_SUCCESSFULLY" "root" "distributed" "yes"
-
-  # Upload a database backup archive to the hourly backup bucket
-  "\${HOME}/services/datastore/operations/PutToDatastore.sh" "backup-db" "/tmp/db.sql.gz" "root" "local" "yes" "hourly"
-  ```
-
----
-
+  * Virtual state marker: `"${HOME}/services/datastore/operations/PutToDatastore.sh" "config" "INSTALLED_SUCCESSFULLY" "root" "distributed" "yes"`
+  * Database archive: `"${HOME}/services/datastore/operations/PutToDatastore.sh" "backup-db" "/tmp/db.sql.gz" "root" "local" "yes" "hourly"`
 ### 3. `GetFromDatastore.sh`
 Retrieves an object from S3 to a local directory or file path. For `config` bucket objects downloaded to a directory, serves fresh cached copies immediately and falls back to expired cached copies (`stale-get`) if S3 fails.
 
-* **Usage:**
-  ```sh
-  GetFromDatastore.sh <bucket_type> <file_to_get> <destination> [additional_specifier]
-  ```
+* **Usage:** `GetFromDatastore.sh <bucket_type> <file_to_get> <destination> [additional_specifier]`
 * **Parameters:**
   * `<bucket_type>`: Source bucket classification.
   * `<file_to_get>`: Object key/path inside the bucket.
   * `<destination>`: Local target directory or file path (defaults to `.`).
   * `[additional_specifier]`: Optional bucket suffix.
-* **Example:**
-  ```sh
-  "\${HOME}/services/datastore/operations/GetFromDatastore.sh" "ssl" "fullchain.pem" "/etc/ssl/live"
-  ```
-
----
+* **Example:** `"${HOME}/services/datastore/operations/GetFromDatastore.sh" "ssl" "fullchain.pem" "/etc/ssl/live"`
 
 ### 4. `ListFromDatastore.sh`
 Lists object basenames under a given bucket prefix. Caches non-empty `config` listings (so polling loops waiting for boot/install markers still check S3 live while empty) and supports `stale-list` fallback on S3 errors.
 
-* **Usage:**
-  ```sh
-  ListFromDatastore.sh <bucket_type> <file_to_list> [additional_specifier]
-  ```
+* **Usage:** `ListFromDatastore.sh <bucket_type> <file_to_list> [additional_specifier]`
 * **Parameters:**
   * `<bucket_type>`: Target bucket classification.
   * `<file_to_list>`: Prefix path to inspect (pass `root` to list the bucket root).
   * `[additional_specifier]`: Optional bucket suffix.
-* **Example:**
-  ```sh
-  "\${HOME}/services/datastore/operations/ListFromDatastore.sh" "config" "webserverip/*"
-  ```
-
----
+* **Example:** `"${HOME}/services/datastore/operations/ListFromDatastore.sh" "config" "webserverip/*"`
 
 ### 5. `MoveDatastoreObject.sh`
 Performs server-side object relocation or renaming within S3 without downloading the payload locally.
 
-* **Usage:**
-  ```sh
-  MoveDatastoreObject.sh <bucket_type> <original_object> <new_object> <mode> [additional_specifier]
-  ```
-* **Example:**
-  ```sh
-  "\${HOME}/services/datastore/operations/MoveDatastoreObject.sh" "backup-db" "latest.sql.gz" "archive-01.sql.gz" "local" "daily"
-  ```
-
----
+* **Usage:** `MoveDatastoreObject.sh <bucket_type> <original_object> <new_object> <mode> [additional_specifier]`
+* **Example:** `"${HOME}/services/datastore/operations/MoveDatastoreObject.sh" "backup-db" "latest.sql.gz" "archive-01.sql.gz" "local" "daily"`
 
 ### 6. `DeleteFromDatastore.sh`
 Purges an object (or recursively purges a prefix when the key ends with `root`) from S3 and invalidates matching entries in `DatastoreCache.sh`.
 
-* **Usage:**
-  ```sh
-  DeleteFromDatastore.sh <bucket_type> <file_to_delete> <mode> [additional_specifier]
-  ```
-* **Example:**
-  ```sh
-  "\${HOME}/services/datastore/operations/DeleteFromDatastore.sh" "config" "webserverip/10.0.0.5" "distributed"
-  ```
-
+* **Usage:** `DeleteFromDatastore.sh <bucket_type> <file_to_delete> <mode> [additional_specifier]`
+* **Example:** `"${HOME}/services/datastore/operations/DeleteFromDatastore.sh" "config" "webserverip/10.0.0.5" "distributed"`
 ---
 
 ## Supporting Utilities
@@ -145,6 +115,7 @@ Maps logical bucket types to physical S3 bucket names derived from `WEBSITEURL`,
 
 ### `DatastoreCache.sh`
 Local filesystem cache (`${HOME}/runtime/datastore_cache/config/<specifier>/`) with key-aware TTLs:
+
 * `INSTALLED_SUCCESSFULLY`: `0` (permanent until explicit invalidation or `flush`)
 * `ssl/*`: `3600` seconds (1 hour)
 * `*ip/*` or `*ips/*`: `30` seconds
@@ -162,3 +133,4 @@ Each driver reads endpoint credentials (`endpoint`/`host_base`, access key, secr
 | `s5cmd` | `operations/s5cmd/` | `/root/.s5cfg-<count>` |
 | `s3cmd` | `operations/s3cmd/` | `/root/.s3cfg-<count>` |
 | `rclone` | `operations/rclone/` | `/root/.config/rclone/rclone.conf-<count>` |
+
