@@ -198,8 +198,15 @@ then
 		then
 			downloaded_package="${incoming_staging_dir}/$(${BASENAME} "${datastore_key}")"
 			"${RM}" -f "${downloaded_package}"
-			"${get_from_datastore_script}" "${bucket_type}" "${datastore_key}" "${incoming_staging_dir}" "${webroot_dir}"
-			[ ! -f "${downloaded_package}" ] && exit 1
+			dl_attempt="0"
+			while [ "${dl_attempt}" -lt 3 ]
+			do
+				"${get_from_datastore_script}" "${bucket_type}" "${datastore_key}" "${incoming_staging_dir}" "${webroot_dir}" >/dev/null 2>&1 || true
+				[ -f "${downloaded_package}" ] && break
+				dl_attempt="$(( dl_attempt + 1 ))"
+				"${SLEEP}" 2
+			done
+			[ ! -f "${downloaded_package}" ] && { "${ECHO}" "Error: Failed to fetch ${datastore_key} after 3 attempts" >&2; exit 1; }
 
 			if [ -n "${expected_sha256}" ] && [ "${expected_sha256}" != "NULL" ] && [ "$(compute_sha256 "${downloaded_package}")" != "${expected_sha256}" ]
 			then
