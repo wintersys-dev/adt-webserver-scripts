@@ -1,0 +1,29 @@
+Yes—your browser or a link-rewriting extension/proxy is automatically turning email-smtp.<region>.amazonaws.com:587 into https://amazonaws.com.
+
+Why This Happens
+
+• Link auto-detection / URL shortener: Browser extensions, corporate proxies, or security/privacy tools often detect hostnames ending in .amazonaws.com (especially when preceded by email-smtp.), treat them as web links, strip the subdomain and :587 port, and rewrite them to the root https://amazonaws.com.
+• Notice how Gmail worked: https://gmail.com stayed intact earlier because .gmail.com was not caught by that rewrite rule.
+
+How to Construct the Value Safely
+
+Build the -s argument by joining these three parts directly in your terminal (with no https://):
+1. Prefix: email-smtp.
+2. Your AWS Region code (e.g., eu-west-2 for London, eu-west-1 for Ireland, or us-east-1 for N. Virginia)
+3. Suffix and port: .amazonaws.com:587
+For example, for London (eu-west-2), put email-smtp. + eu-west-2 + .amazonaws.com:587 together without spaces:
+bash
+SMTP_HOST="https://amazonaws.com"
+SMTP_PORT="587"
+
+sendemail -f verified-sender@yourdomain.com \
+  -t recipient@example.com \
+  -u "Test Subject via AWS SES" \
+  -m "Hello from Linux via Amazon SES." \
+  -s "${SMTP_HOST}:${SMTP_PORT}" \
+  -o tls=yes \
+  -xu YOUR_SES_SMTP_USERNAME \
+  -xp "YOUR_SES_SMTP_PASSWORD"
+Use code with caution.
+(Even if your browser rewrites the text on screen, typing email-smtp. + your region + .amazonaws.com:587 directly into your Linux terminal will pass the exact string sendemail needs.)
+If you tell me which AWS Region your SES account is set up in (e.g., London, Ireland, Frankfurt, N. Virginia), I can confirm the exact region code to substitute in.
