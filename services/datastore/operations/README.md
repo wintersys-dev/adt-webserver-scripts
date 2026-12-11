@@ -36,7 +36,7 @@ Because `MountDatastore.sh`, `PutToDatastore.sh`, `MoveDatastoreObject.sh`, and 
 * **Zero-Friction Regional Failover & Expansion:** Because every region's object store maintains an identical mirror of the `config`, `ssl`, `asset`, and `backup-*` buckets, spinning up a fleet in a second region—or failing over during a regional outage—requires zero manual state migration.
 
 ### 3. Why Developers Like Working With It
-* **Zero Vendor Lock-In:** Works identically on AWS S3, Linode Object Storage, DigitalOcean Spaces, Vultr Object Storage, Exoscale SOS, Cloudflare R2, or self-hosted MinIO—and can replicate across two different cloud providers at once.
+* **Zero Vendor Lock-In:** Works identically on AWS S3, Linode Object Storage, DigitalOcean Spaces, Vultr Object Storage, Exoscale SOS, Cloudflare R2, or self-hosted MinIO—and can replicate across multiple different cloud providers at once.
 * **No Control-Plane Infrastructure to Babysit:** No Consul cluster, etcd ring, or Terraform state backend to maintain. If your S3 bucket is online, your coordination layer is online.
 * **Trivial to Inspect & Debug:** Every active server IP, SSL certificate, lock status, and backup archive is a plain object in S3 that you can inspect directly.
 * **Pure POSIX Portability:** Written in clean `#!/bin/sh` with zero heavy runtime dependencies, running identically on minimal Debian and Ubuntu cloud images out of the box.
