@@ -1,5 +1,5 @@
 #!/bin/sh
-#: Name:        push_to_repository.sh
+#: Name:        put_to_repository.sh
 #: Purpose:     Redirects repository push requests to the GitLab CLI worker.
 #: Author:      Peter Winter
 #: Date:        16/12/2026
@@ -64,12 +64,10 @@ then
 	exit 1
 fi
 
-cli_script="${push_to_repository_script}"
-
-if [ ! -x "${cli_script}" ]
+if [ ! -x "${push_to_repository_script}" ]
 then
-	"${ECHO}" "Error: Target CLI script not found or not executable at ${cli_script}" >&2
+	"${ECHO}" "Error: Target CLI script not found or not executable at ${push_to_repository_script}" >&2
 	exit 1
 fi
 
-exec "${cli_script}" "$@"
+exec "${push_to_repository_script}" "$@"
