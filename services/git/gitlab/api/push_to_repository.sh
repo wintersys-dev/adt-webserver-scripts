@@ -1,5 +1,5 @@
 #!/bin/sh
-#: Name:        put_to_repository.sh
+#: Name:        push_to_repository.sh
 #: Purpose:     Redirects repository push requests to the GitLab CLI worker.
 #: Author:      Peter Winter
 #: Date:        16/12/2026
