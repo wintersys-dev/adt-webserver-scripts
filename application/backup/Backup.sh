@@ -156,7 +156,6 @@ move_datastore_object_script="${datastore_ops}/MoveDatastoreObject.sh"
 put_to_datastore_script="${datastore_ops}/PutToDatastore.sh"
 delete_from_datastore_script="${datastore_ops}/DeleteFromDatastore.sh"
 
-#lock_script="${manage_task_lock_script}"
 lock_name="webroot-backup-${bucket_suffix}"
 lock_ttl="120"
 lock_held="0"
