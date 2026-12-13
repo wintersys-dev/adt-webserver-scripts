@@ -84,7 +84,6 @@ max_archives="${2}"
 
 build_machine="${build_machine:-}"
 
-backup_script="${backup_script}"
 if [ ! -x "${backup_script}" ]
 then
 	"${ECHO}" "Error: Backup script missing or not executable at ${backup_script}" >&2
