@@ -86,15 +86,14 @@ cleanup()
 trap cleanup EXIT INT TERM HUP QUIT
 
 # Verify and execute the firewall configuration script
-firewall_script="${setup_firewall_script}"
-if [ ! -x "${firewall_script}" ]
+if [ ! -x "${setup_firewall_script}" ]
 then
-	"${ECHO}" "Error: Firewall setup script missing or not executable at ${firewall_script}" >&2
+	"${ECHO}" "Error: Firewall setup script missing or not executable at ${setup_firewall_script}" >&2
 	exit 1
 fi
 
 set +e
-"${firewall_script}"
+"${setup_firewall_script}"
 firewall_exit_code="$?"
 set -e
 
