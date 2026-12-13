@@ -100,7 +100,6 @@ fi
 # 7 days in seconds (7 * 86400)
 EXPIRY_THRESHOLD="604800"
 fullchain_file="${HOME}/ssl/live/${WEBSITE_URL}/fullchain.pem"
-send_email_script="${send_email_script}"
 hostname_str="$(${HOSTNAME} -f 2>/dev/null || ${HOSTNAME})"
 
 send_alert()
