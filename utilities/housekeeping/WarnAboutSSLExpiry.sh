@@ -85,10 +85,9 @@ log_error()
 # Resolve WEBSITE_URL from environment or toolkit configuration if unset
 if [ -z "${WEBSITE_URL}" ]
 then
-	config_extractor="${extract_config_value_script}"
-	if [ -f "${config_extractor}" ] && [ -x "${config_extractor}" ]
+	if [ -f "${extract_config_value_script}" ] && [ -x "${extract_config_value_script}" ]
 	then
-		WEBSITE_URL="$("${config_extractor}" 'WEBSITEURL')"
+		WEBSITE_URL="$("${extract_config_value_script}" 'WEBSITEURL')"
 	fi
 fi
 
