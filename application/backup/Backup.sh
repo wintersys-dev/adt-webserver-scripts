@@ -156,7 +156,7 @@ move_datastore_object_script="${datastore_ops}/MoveDatastoreObject.sh"
 put_to_datastore_script="${datastore_ops}/PutToDatastore.sh"
 delete_from_datastore_script="${datastore_ops}/DeleteFromDatastore.sh"
 
-lock_script="${manage_task_lock_script}"
+#lock_script="${manage_task_lock_script}"
 lock_name="webroot-backup-${bucket_suffix}"
 lock_ttl="120"
 lock_held="0"
@@ -165,14 +165,14 @@ heartbeat_pid=""
 cleanup_lock() {
 	rc=$?
 	[ -n "${heartbeat_pid}" ] && "${KILL}" "${heartbeat_pid}" 2>/dev/null || true
-	[ "${lock_held}" = "1" ] && "${lock_script}" release "${lock_name}" || true
+	[ "${lock_held}" = "1" ] && "${manage_task_lock_script}" release "${lock_name}" || true
 	exit "${rc}"
 }
 trap cleanup_lock EXIT INT TERM
 
 if [ "${build_machine}" != "build-machine" ]
 then
-	if ! "${lock_script}" acquire "${lock_name}" "${lock_ttl}"
+	if ! "${manage_task_lock_script}" acquire "${lock_name}" "${lock_ttl}"
 	then
 		"${ECHO}" "Backup lock (${lock_name}) is currently held by another node; skipping."
 		exit 0
@@ -182,7 +182,7 @@ then
 	(
 	while "${SLEEP}" 60
 	do
-		"${lock_script}" renew "${lock_name}" "${lock_ttl}" || exit 1
+		"${manage_task_lock_script}" renew "${lock_name}" "${lock_ttl}" || exit 1
 	done
 	) &
 	heartbeat_pid=$!
