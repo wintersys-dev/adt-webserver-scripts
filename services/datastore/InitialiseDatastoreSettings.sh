@@ -63,7 +63,6 @@ fi
 
 multi_region_rclone="${1}"
 
-config_extractor="${extract_config_value_script}"
 if [ ! -x "${extract_config_value_script}" ]
 then
 	"${ECHO}" "Error: Configuration extraction helper missing or not executable at ${extract_config_value_script}" >&2
