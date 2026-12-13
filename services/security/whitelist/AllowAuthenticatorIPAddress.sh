@@ -66,22 +66,19 @@ then
 	exit 1
 fi
 
-config_checker="${check_config_value_script}"
-if [ ! -x "${config_checker}" ]
+if [ ! -x "${check_config_value_script}" ]
 then
-	"${ECHO}" "Error: CheckConfigValue.sh missing or not executable at ${config_checker}" >&2
+	"${ECHO}" "Error: CheckConfigValue.sh missing or not executable at ${check_config_value_script}" >&2
 	exit 1
 fi
 
-if [ "$("${config_checker}" 'ACTIVEFIREWALLS:1')" = "0" ] && [ "$("${config_checker}" 'ACTIVEFIREWALLS:3')" = "0" ]
+if [ "$("${check_config_value_script}" 'ACTIVEFIREWALLS:1')" = "0" ] && [ "$("${check_config_value_script}" 'ACTIVEFIREWALLS:3')" = "0" ]
 then
 	exit 0
 fi
 
-allow_ip_script="${allow_ip_address_script}"
-reload_webserver="${reload_webserver_script}"
 
-if [ ! -x "${allow_ip_script}" ] || [ ! -x "${reload_webserver}" ]
+if [ ! -x "${allow_ip_address_script}" ] || [ ! -x "${reload_webserver_script}" ]
 then
 	"${ECHO}" "Error: Required webserver whitelist or reload scripts missing under ${HOME}/webserver/" >&2
 	exit 1
@@ -133,7 +130,7 @@ do
 		continue
 	fi
 
-	"${allow_ip_script}" "${clean_ip}"
+	"${allow_ip_address_script}" "${clean_ip}"
 	"${ECHO}" "${clean_ip}" >> "${processed_file}"
 	updated="1"
 done < "${incoming_file}"
