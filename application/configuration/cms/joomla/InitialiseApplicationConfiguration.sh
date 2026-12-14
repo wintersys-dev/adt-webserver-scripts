@@ -283,8 +283,7 @@ do
 	label="$(${ECHO} "${setting}" | ${AWK} -F'=' '{print $1}')"
 	value="$(${ECHO} "${setting}" | ${AWK} -F'=' '{print $2}')"
 
-
-	if [ "`${GREP} ${label} ${webroot_directory}/configuration.php`" != "" ]
+	if [ -n "$(${GREP} "${label}" "${webroot_directory}/configuration.php")" ]
 	then
 		if [ "${label}" != "" ] && [ "${value}" != "" ]
 		then
