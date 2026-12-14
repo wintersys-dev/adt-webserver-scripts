@@ -82,8 +82,8 @@ fi
 SERVER_USER="$("${extract_config_value_script}" 'SERVERUSER')"
 
 #Set the intialial permissions for the build
-"${FIND}" ${HOME} -not -path '*/\.*' -type d -print0 | xargs -0 chmod 0755 # for directories
-"${FIND}" ${HOME} -not -path '*/\.*' -type f -print0 | xargs -0 chmod 0500 # for files
+"${FIND}" "${HOME}" -not -path '*/\.*' -type d -print0 | "${XARGS}" -0 chmod 0755 # for directories
+"${FIND}" "${HOME}" -not -path '*/\.*' -type f -print0 | "${XARGS}" -0 chmod 0500 # for files
 "${CHOWN}" ${SERVER_USER}:root ${HOME}/.ssh
 "${CHMOD}" 750 ${HOME}/.ssh
 
