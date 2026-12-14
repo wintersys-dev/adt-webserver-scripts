@@ -101,12 +101,12 @@ fi
 
 if [ "${online}" = "0" ]
 then
-	"${ECHO}" "`${HOSTNAME}` is offline at `${DATE}`" >> ${HOME}/runtime/webserver_status_audit/webserver_status.log
+	"${ECHO}" "$("${HOSTNAME}") is offline at $("${DATE}")" >> "${HOME}/runtime/webserver_status_audit/webserver_status.log"
 fi
 
 if [ "${online}" = "2" ]
 then
-	"${ECHO}" "`${HOSTNAME}` is online at `${DATE}`" >> ${HOME}/runtime/webserver_status_audit/webserver_status.log
+	"${ECHO}" "$("${HOSTNAME}") is online at $("${DATE}")" >> "${HOME}/runtime/webserver_status_audit/webserver_status.log"
 fi
 
 if [ "${online}" = "1" ] && [ ! -f ${HOME}/runtime/BEEN_ONLINE ]
