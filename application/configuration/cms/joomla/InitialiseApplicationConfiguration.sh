@@ -397,8 +397,8 @@ then
 	for directory in $("${FIND}" /var/www/outside_webroot -maxdepth 1 -mindepth 1 -type d)
 	do
 		"${ECHO}" '<FilesMatch "\.php$">
-		Require all granted
-		</FilesMatch>' > ${directory}/.htaccess
+    Require all denied
+</FilesMatch>' > ${directory}/.htaccess
 		"${CHOWN}" www-data:www-data ${directory}/.htaccess
 		"${CHMOD}" 400 ${directory}/.htaccess
 	done
