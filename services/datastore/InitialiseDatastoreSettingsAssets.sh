@@ -153,7 +153,7 @@ escaped_secret="$(escape_sed_rep "${S3_SECRET_KEY}")"
 escaped_location="$(escape_sed_rep "${S3_LOCATION}")"
 escaped_host="$(escape_sed_rep "${S3_HOST_BASE}")"
 
-primary_host="$(printf '%s' "${S3_HOST_BASE}" | "${AWK}" -F'|' '{print $1}')"
+primary_host="$("${PRINTF}" '%s' "${S3_HOST_BASE}" | "${AWK}" -F'|' '{print $1}')"
 
 "${RM}" -f "${HOME}/.s3cfg"
 "${CP}" "${template_file}" "${HOME}/.s3cfg"
