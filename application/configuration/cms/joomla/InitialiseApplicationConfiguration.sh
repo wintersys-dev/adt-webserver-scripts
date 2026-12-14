@@ -280,8 +280,9 @@ fi
 
 for setting in $("${GREP}" "^INDIVIDUAL_SETTING:" "${HOME}/runtime/application.dat" | "${SED}" -e 's/^INDIVIDUAL_SETTING://g' -e 's/:/ /g')
 do
-	label="`${ECHO} ${setting} | ${AWK} -F'=' '{print $1}'`"
-	value="`${ECHO} ${setting} | ${AWK} -F'=' '{print $2}'`"
+	label="$(${ECHO} "${setting}" | ${AWK} -F'=' '{print $1}')"
+	value="$(${ECHO} "${setting}" | ${AWK} -F'=' '{print $2}')"
+
 
 	if [ "`${GREP} ${label} ${webroot_directory}/configuration.php`" != "" ]
 	then
