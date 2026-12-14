@@ -149,7 +149,7 @@ then
 	"${CHMOD}" 644 /lib/systemd/system/nginx.service
 fi
 
-ls -l /var/www/html > /tmp/ls
+${LS} -l /var/www/html > /tmp/ls
 
 "${run_service_command_script}" nginx enable
 "${run_service_command_script}" nginx start
