@@ -159,7 +159,7 @@ then
                         ${INSTALL} -d -m 0755 /etc/apt/keyrings
                         ${CURL} -fsSL https://packages.sury.org/php/apt.gpg -o /etc/apt/keyrings/sury-php.gpg
                         ${CHMOD} 0644 /etc/apt/keyrings/sury-php.gpg
-                        ${ECHO} "deb [signed-by=/etc/apt/keyrings/sury-php.gpg] https://packages.sury.org/php/ $(. /etc/os-release && /bin/echo "${VERSION_CODENAME}") main" > /etc/apt/sources.list.d/sury-php.list
+                        ${ECHO} "deb [signed-by=/etc/apt/keyrings/sury-php.gpg] https://packages.sury.org/php/ $(. /etc/os-release && ${ECHO} "${VERSION_CODENAME}") main" > /etc/apt/sources.list.d/sury-php.list
                         ${update_command}
                         ${nala_update_command}
                         ${install_command} php${PHP_VERSION} ${tail_options}
