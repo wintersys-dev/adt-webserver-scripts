@@ -117,7 +117,9 @@ do
 		then
 			if [ "`"${extract_build_style_values_script}" "MARIADB" | ${AWK} -F':' '{print $NF}'`" != "cloud-init" ]
 			then
-				mariadb_version="`"${extract_build_style_values_script}" "MARIADB" | ${AWK} -F':' '{print $NF}'`"
+			if [ "$("$extract_build_style_values_script" MARIADB | "$AWK" -F : '{print $NF}')" != "cloud-init" ]
+			then
+				mariadb_version=$("$extract_build_style_values_script" MARIADB | "$AWK" -F':' '{print $NF}')
 				if [ "${mariadb_version}" = "default" ]
 				then
 					${install_command} mariadb-client ${tail_options}
@@ -134,7 +136,7 @@ do
 		fi
 	fi
 
-	count="`${EXPR} ${count} + 1`"
+	count=$((count + 1))
 done
 
 if [ ! -x /usr/bin/mariadb ] && [ "${count}" = "5" ]
