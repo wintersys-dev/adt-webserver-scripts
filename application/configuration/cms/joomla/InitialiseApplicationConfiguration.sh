@@ -303,11 +303,11 @@ done
 
 # The application descriptor lists asset directories and regular directories which are to be linked to from inside the webroot and so this bit of
 # code sets up that structure
-if [ "`"${check_config_value_script}" BUILDARCHIVECHOICE:virgin`" != "1" ] && [ "`"${check_config_value_script}" BUILDARCHIVECHOICE:baseline`" != "1" ]
+if [ "$("${check_config_value_script}" BUILDARCHIVECHOICE:virgin)" != "1" ] && [ "$("${check_config_value_script}" BUILDARCHIVECHOICE:baseline)" != "1" ]
 then
-	if [ "`"${check_config_value_script}" PERSISTASSETSTODATASTORE:0`" != "1" ]
+	if [ "$("${check_config_value_script}" PERSISTASSETSTODATASTORE:0)" != "1" ]
 	then
-		assets_directories_to_link="`${GREP} "^ASSET_DIRECTORIES_LINKED_OUTSIDE_WEBROOT:" ${HOME}/runtime/application.dat | ${SED} 's/ASSET_DIRECTORIES_LINKED_OUTSIDE_WEBROOT://g' | "${SED}" 's/:/ /g'`"
+		assets_directories_to_link="$(${GREP} "^ASSET_DIRECTORIES_LINKED_OUTSIDE_WEBROOT:" "${HOME}/runtime/application.dat" | ${SED} -e 's/^ASSET_DIRECTORIES_LINKED_OUTSIDE_WEBROOT://g' -e 's/:/ /g')"
 		for asset_directory in ${assets_directories_to_link}
 		do
 			link_directory="${webroot_directory}/${asset_directory}"
@@ -337,7 +337,8 @@ then
 	fi
 fi
 
-directories="`${GREP} "^DIRECTORIES_LINKED_OUTSIDE_WEBROOT:" ${HOME}/runtime/application.dat | ${SED} 's/DIRECTORIES_LINKED_OUTSIDE_WEBROOT://g' | "${SED}" 's/:/ /g'`"
+directories="$(${GREP} "^DIRECTORIES_LINKED_OUTSIDE_WEBROOT:" "${HOME}/runtime/application.dat" | ${SED} -e 's/^DIRECTORIES_LINKED_OUTSIDE_WEBROOT://g' -e 's/:/ /g')"
+
 for directory in ${directories}
 do
 	if [ ! -d /var/www/outside_webroot/${directory} ]
@@ -360,7 +361,7 @@ do
 	"${LN}" -s /var/www/outside_webroot/${directory} ${webroot_directory}/${directory}
 done
 
-directories="`${GREP} "^DIRECTORIES_OUTSIDE_WEBROOT:" ${HOME}/runtime/application.dat | ${SED} 's/DIRECTORIES_OUTSIDE_WEBROOT://g' | "${SED}" 's/:/ /g'`"
+directories="$(${GREP} "^DIRECTORIES_OUTSIDE_WEBROOT:" "${HOME}/runtime/application.dat" | ${SED} -e 's/^DIRECTORIES_OUTSIDE_WEBROOT://g' -e 's/:/ /g')"
 
 for directory in ${directories}
 do
@@ -393,7 +394,7 @@ then
 	#Because the directories outside of the webroot might be used to upload files make double sure that no malicious php files can get through to
 	#our directories and if the do they won't be accessible
 
-	for directory in `"${FIND}" /var/www/outside_webroot -maxdepth 1 -mindepth 1 -type d`
+	for directory in $("${FIND}" /var/www/outside_webroot -maxdepth 1 -mindepth 1 -type d)
 	do
 		"${ECHO}" '<FilesMatch "\.php$">
 		Require all granted
@@ -415,10 +416,12 @@ fi
 
 #Install any extensions that we are configured to install. As far as I can see these will need to be enabled explicitly with the joomla backend
 #before they are available for use
-if [ "`"${check_config_value_script}" BUILDARCHIVECHOICE:virgin`" = "1" ]
+
+if [ "$("${check_config_value_script}" BUILDARCHIVECHOICE:virgin)" = "1" ]
 then
 	"${CHOWN}" -R www-data:www-data ${webroot_directory}
-	for extension_url in `"${GREP}" "^EXTENSION_URL:" ${HOME}/runtime/application.dat | "${SED}" 's/^EXTENSION_URL://g'`
+	
+	for extension_url in $("${GREP}" "^EXTENSION_URL:" "${HOME}/runtime/application.dat" | "${SED}" 's/^EXTENSION_URL://g')
 	do
 		"${SUDO}" -u www-data "${PHP}" ${webroot_directory}/cli/joomla.php extension:install --url=${extension_url}
 	done
