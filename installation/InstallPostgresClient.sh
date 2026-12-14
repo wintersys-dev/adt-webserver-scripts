@@ -87,7 +87,6 @@ do
 		#For postgres if it is already installed on the OS we default to the installed version otherwise we install the user's requested version
 		if [ "${BUILDOS}" = "ubuntu" ]
 		then
-			if [ "`"${extract_build_style_values_script}" "POSTGRES" | ${AWK} -F':' '{print $NF}'`" != "cloud-init" ]
 			if [ "$("$extract_build_style_values_script" POSTGRES | "$AWK" -F':' '{print $NF}')" != "cloud-init" ]
 			then
 				postgres_version=$("$extract_build_style_values_script" POSTGRES | "$AWK" -F':' '{print $NF}')
