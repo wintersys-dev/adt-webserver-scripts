@@ -278,7 +278,7 @@ fi
 #These are the additional settings for our config_file. These are set in the application descriptor and so we can override any of the default
 #configuration settings directly in the application descriptor meaning that we can install using a default configuration of our choosing.
 
-for setting in `"${GREP}" "^INDIVIDUAL_SETTING:" ${HOME}/runtime/application.dat | "${SED}" 's/^INDIVIDUAL_SETTING://g' | "${SED}" 's/:/ /g'`
+for setting in $("${GREP}" "^INDIVIDUAL_SETTING:" "${HOME}/runtime/application.dat" | "${SED}" -e 's/^INDIVIDUAL_SETTING://g' -e 's/:/ /g')
 do
 	label="`${ECHO} ${setting} | ${AWK} -F'=' '{print $1}'`"
 	value="`${ECHO} ${setting} | ${AWK} -F'=' '{print $2}'`"
