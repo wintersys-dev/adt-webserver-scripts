@@ -88,8 +88,9 @@ do
 		if [ "${BUILDOS}" = "ubuntu" ]
 		then
 			if [ "`"${extract_build_style_values_script}" "POSTGRES" | ${AWK} -F':' '{print $NF}'`" != "cloud-init" ]
+			if [ "$("$extract_build_style_values_script" POSTGRES | "$AWK" -F':' '{print $NF}')" != "cloud-init" ]
 			then
-				postgres_version="`"${extract_build_style_values_script}" "POSTGRES" | ${AWK} -F':' '{print $NF}'`"
+				postgres_version=$("$extract_build_style_values_script" POSTGRES | "$AWK" -F':' '{print $NF}')
 				${install_command} postgresql-common ${tail_options}
 				"${YES}" | /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
 				${install_command} postgresql-client-${postgres_version} ${tail_options}
@@ -98,16 +99,16 @@ do
 
 		if [ "${BUILDOS}" = "debian" ] && [ ! -f /usr/lib/postgresql ]
 		then
-			if [ "`"${extract_build_style_values_script}" "POSTGRES" | ${AWK} -F':' '{print $NF}'`" != "cloud-init" ]
+			if [ "$("$extract_build_style_values_script" POSTGRES | "$AWK" -F':' '{print $NF}')" != "cloud-init" ]
 			then
-				postgres_version="`"${extract_build_style_values_script}" "POSTGRES" | ${AWK} -F':' '{print $NF}'`"
+				postgres_version=$("$extract_build_style_values_script" POSTGRES | "$AWK" -F':' '{print $NF}')
 				${install_command} postgresql-common ${tail_options}
 				"${YES}" | /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
 				${install_command} postgresql-client-${postgres_version} ${tail_options}
 			fi
 		fi
 	fi
-	count="`${EXPR} ${count} + 1`"
+	count=$((count + 1))
 done
 
 if [ ! -x /usr/bin/psql ] && [ "${count}" = "5" ]
