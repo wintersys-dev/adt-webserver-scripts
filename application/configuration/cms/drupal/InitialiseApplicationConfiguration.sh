@@ -334,10 +334,10 @@ then
 		fi
 	fi
 
-	if [ "`${GREP} "^APPLICATION_TYPE:drupal" ${HOME}/runtime/application.dat`" != "" ]
+	if ${GREP} -q '^APPLICATION_TYPE:drupal' "${HOME}/runtime/application.dat" 
 	then
-		tag="DRUPAL"
-	elif [ "`${GREP} "^APPLICATION_TYPE:cms" ${HOME}/runtime/application.dat`" != "" ]
+    	tag="DRUPAL"
+	elif ${GREP} -q '^APPLICATION_TYPE:cms' "${HOME}/runtime/application.dat" 
 	then
 		tag="DRUPALCMS"
 	fi
