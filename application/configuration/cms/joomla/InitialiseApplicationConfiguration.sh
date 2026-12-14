@@ -433,7 +433,14 @@ fi
 "${LN}" -s ${config_file} ${webroot_directory}/configuration.php
 "${CHOWN}" www-data:www-data ${config_file}
 "${CHMOD}" 600 ${config_file}
-"${PHP}" -ln ${config_file}
+
+if "${PHP}" -ln "${config_file}"
+then
+    "${TOUCH}" "${HOME}/runtime/INITIAL_CONFIG_SET"
+    "${RM}" -f "${HOME}/runtime/INITIAL_CONFIG_SET_FAILED"
+else
+    "${TOUCH}" "${HOME}/runtime/INITIAL_CONFIG_SET_FAILED"
+fi
 
 if [ "$?" = "0" ]
 then
