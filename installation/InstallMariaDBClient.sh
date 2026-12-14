@@ -115,8 +115,6 @@ do
 
 		if [ "${BUILDOS}" = "debian" ]
 		then
-			if [ "`"${extract_build_style_values_script}" "MARIADB" | ${AWK} -F':' '{print $NF}'`" != "cloud-init" ]
-			then
 			if [ "$("$extract_build_style_values_script" MARIADB | "${AWK}" -F : '{print $NF}')" != "cloud-init" ]
 			then
 				mariadb_version=$("$extract_build_style_values_script" MARIADB | "${AWK}" -F':' '{print $NF}')
