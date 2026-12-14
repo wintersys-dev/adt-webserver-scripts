@@ -88,7 +88,7 @@ APPLICATION_REPOSITORY_NAME="${WEBSITE_SUBDOMAIN}-${WEBSITE_NAME}-webroot-source
 
 # Prepare clean verification workspace and guarantee cleanup on exit
 verify_dir="${HOME}/backupverification"
-trap 'cd "${HOME}" && /bin/rm -rf "${verify_dir}"' EXIT
+trap 'cd "${HOME}" && ${RM} -rf "${verify_dir}"' EXIT
 
 if [ -d "${verify_dir}" ]
 then
