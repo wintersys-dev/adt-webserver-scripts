@@ -137,7 +137,7 @@ do
 	fi
 
 	# Escape regex metacharacters in username and match exact "username:" prefix
-	escaped_user="$(printf '%s' "${username}" | "${SED}" -e 's/[\\.*^$[\]|]/\\&/g')"
+	escaped_user="$("${PRINTF}" '%s' "${username}" | "${SED}" -e 's/[\\.*^$[\]|]/\\&/g')"
 	"${SED}" -i "/^${escaped_user}:/d" "${basic_auth_file}"
 	printf '%s\n' "${clean_cred}" >> "${basic_auth_file}"
 done < "${aggregate_file}"
