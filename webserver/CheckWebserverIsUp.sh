@@ -113,7 +113,7 @@ if [ "${online}" = "1" ] && [ ! -f ${HOME}/runtime/BEEN_ONLINE ]
 then
 	if [ "$("$list_from_datastore_script" config INSTALLED_SUCCESSFULLY)" = "INSTALLED_SUCCESSFULLY" ]
 	then
-		private_ip="`"${get_ip_script}"`"
+		private_ip=$("${get_ip_script}")
 		"${put_to_datastore_script}" "config" "${private_ip}" "beenonline" "local" "no"
 		if [ "$("$list_from_datastore_script" config "beenonline/*" | "${GREP}" -F "${private_ip}")" != "" ]
 		then
