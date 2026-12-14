@@ -524,7 +524,7 @@ fi
 
 #Because the directories outside of the webroot might be used to upload files make double sure that no malicious php files can get through to
 #our directories and if the do they won't be accessible
-for directory in `"${FIND}" /var/www/outside_webroot -maxdepth 1 -mindepth 1 -type d`
+"${FIND}" /var/www/outside_webroot -maxdepth 1 -mindepth 1 -type d -print0 | while IFS= read -r -d '' directory
 do
 	"${ECHO}" '<FilesMatch "\.php$">
 	Require all granted
