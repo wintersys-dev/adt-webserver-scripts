@@ -71,10 +71,10 @@ fi
 if [ "${APPLICATION_LANGUAGE}" = "PHP" ]
 then
 	probe_file="adt-probe.php"
-	if [ "`${CURL} --insecure https://localhost:443/${probe_file} 2>/dev/null | ${GREP} 'ALIVE'`" = "" ]
+	if [ "$("${CURL}" --insecure "https://localhost:443/${probe_file}" 2>/dev/null | "${GREP}" 'ALIVE')" = "" ]
 	then
 		"${run_service_command_script}" php${PHP_VERSION}-fpm restart
-		if [ "`${CURL} --insecure https://localhost:443/${probe_file} 2>/dev/null  | ${GREP} 'ALIVE'`" != "ALIVE" ]
+		if [ "$("${CURL}" --insecure "https://localhost:443/${probe_file}" 2>/dev/null | "${GREP}" 'ALIVE')" != "ALIVE" ]
 		then
 			online="0"
 		else
@@ -83,10 +83,10 @@ then
 	fi
 fi
 
-if [ "`${CURL} --insecure https://localhost:443/${probe_file} 2>/dev/null  | ${GREP} 'ALIVE'`" = "" ] && [ "${online}" = "0" ]
+if [ "$("${CURL}" --insecure "https://localhost:443/${probe_file}" 2>/dev/null | "${GREP}" 'ALIVE')" = "" ] && [ "${online}" = "0" ]
 then
 	"${restart_webserver_script}"
-	if [ "`${CURL} --insecure https://localhost:443/${probe_file} 2>/dev/null  | ${GREP} 'ALIVE'`" != "ALIVE" ]
+	if [ "$("${CURL}" --insecure "https://localhost:443/${probe_file}" 2>/dev/null | "${GREP}" 'ALIVE')" != "ALIVE" ]
 	then
 		online="0"
 	else
@@ -111,11 +111,11 @@ fi
 
 if [ "${online}" = "1" ] && [ ! -f ${HOME}/runtime/BEEN_ONLINE ]
 then
-	if [ "`"${list_from_datastore_script}" "config" "INSTALLED_SUCCESSFULLY"`" = "INSTALLED_SUCCESSFULLY" ]
+	if [ "$("$list_from_datastore_script" config INSTALLED_SUCCESSFULLY)" = "INSTALLED_SUCCESSFULLY" ]
 	then
 		private_ip="`"${get_ip_script}"`"
 		"${put_to_datastore_script}" "config" "${private_ip}" "beenonline" "local" "no"
-		if [ "`"${list_from_datastore_script}" "config" "beenonline/*" | ${GREP} ${private_ip}`" != "" ]
+		if [ "$("$list_from_datastore_script" config "beenonline/*" | "${GREP}" -F "${private_ip}")" != "" ]
 		then
 			"${TOUCH}" ${HOME}/runtime/BEEN_ONLINE
 		fi
