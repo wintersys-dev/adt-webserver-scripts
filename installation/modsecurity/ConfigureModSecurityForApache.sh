@@ -59,9 +59,9 @@ cd /opt
 
 cd coreruleset/
 
-mv crs-setup.conf.example /etc/modsecurity/crs-setup.conf
+${MV} crs-setup.conf.example /etc/modsecurity/crs-setup.conf
 
-mv rules/ /etc/modsecurity/
+${MV} rules/ /etc/modsecurity/
 
 if [ -f /etc/apache2/mods-available/security2.conf ]
 then
