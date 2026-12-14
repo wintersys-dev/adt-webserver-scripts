@@ -261,7 +261,7 @@ else
 	fi
 
 	#Check that the webroot we have is actually a Joomla application and we haven't somehow got a different archive or baseline
-	APPLICATION="`"${extract_config_value_script}" 'APPLICATION'`"
+	APPLICATION="$("${extract_config_value_script}" 'APPLICATION')"
 	if [ "`${CAT} /var/www/html/dba.dat`" != "`${ECHO} ${APPLICATION} | ${TR} '[:lower:]' '[:upper:]'`" ]
 	then
 		"${send_email_script}" "APPLICATION TYPE MISMATCH" "Your template thinks it is a different application type to your webroot" "ERROR"
