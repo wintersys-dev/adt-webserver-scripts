@@ -33,9 +33,6 @@ then
 		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 		exit 0
 	fi
-elif [ -r /home/buildhome.dat ]
-then
-	HOME="$(${CAT} /home/buildhome.dat)"
 else
 	"${ECHO}" "Error: Neither /home/homedir.dat nor /home/buildhome.dat found" >&2
 	exit 1
