@@ -1,0 +1,36 @@
+# Wintersys Agile Deployment Toolkit - PHP Source Build Manifest
+# One configure flag per line. Blank lines and lines starting with # are ignored.
+
+# SAPI & Process Management
+--enable-fpm
+--with-fpm-user=www-data
+--with-fpm-group=www-data
+--with-fpm-systemd
+
+# Core Extensions & Performance
+--enable-opcache
+--enable-mbstring
+--enable-bcmath
+--enable-intl
+--enable-pcntl
+--enable-sockets
+--with-readline
+
+# Compression, Crypto & Networking
+--with-openssl
+--with-curl
+--with-zlib
+--with-zip
+--with-sodium
+
+# Graphics (GD)
+--enable-gd
+--with-jpeg
+--with-webp
+--with-freetype
+
+# Database Drivers (MySQL / MariaDB & PostgreSQL)
+--with-mysqli=mysqlnd
+--with-pdo-mysql=mysqlnd
+--with-pgsql
+--with-pdo-pgsql
