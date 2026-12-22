@@ -61,18 +61,42 @@ USER_HOME="$(${AWK} -F: '{print $1}' /etc/passwd | "${GREP}" "X*X")"
 "${CHOWN}" ${USER_HOME}:root /home/${USER_HOME}/.bashrc
 
 #comment/amend as you desire
+#if [ ! -f /root/.vimrc-adt ]
+#then
+#	"${ECHO}" "
+#	color elflord
+#	set clipboard=unnamedplus
+#	set mouse=r
+#	syntax on
+#	filetype indent on
+#	set smartindent
+#	set nobackup
+#	set fo-=or
+#	autocmd BufRead,BufWritePre *.sh normal gg=G " > /root/.vimrc-adt
+#
+#	"${ECHO}" "alias vim='/usr/bin/vim -u /root/.vimrc-adt'" >> /root/.bashrc
+#	"${ECHO}" "alias vi='/usr/bin/vim -u /root/.vimrc-adt'" >> /root/.bashrc
+#fi
+
+#comment/amend as you desire
 if [ ! -f /root/.vimrc-adt ]
 then
 	"${ECHO}" "
-	color elflord
-	set clipboard=unnamedplus
-	set mouse=r
-	syntax on
-	filetype indent on
-	set smartindent
-	set nobackup
-	set fo-=or
-	autocmd BufRead,BufWritePre *.sh normal gg=G " > /root/.vimrc-adt
+colorscheme elflord
+syntax on
+filetype plugin indent on
+
+set autoindent
+set clipboard=unnamedplus
+set mouse=r
+set nobackup
+set formatoptions-=or
+
+nnoremap <leader>p :set paste<CR>i
+augroup PasteAutoOff
+    autocmd!
+    autocmd InsertLeave * set nopaste
+augroup END " > /root/.vimrc-adt
 
 	"${ECHO}" "alias vim='/usr/bin/vim -u /root/.vimrc-adt'" >> /root/.bashrc
 	"${ECHO}" "alias vi='/usr/bin/vim -u /root/.vimrc-adt'" >> /root/.bashrc
