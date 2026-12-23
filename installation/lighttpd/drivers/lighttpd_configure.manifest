@@ -1,0 +1,4 @@
+# Lighttpd Build Manifest (Wintersys Agile Deployment Toolkit)
+--disable-ipv6
+CFLAGS=-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE
+LDFLAGS=-Wl,-z,relro -Wl,-z,now -pie
