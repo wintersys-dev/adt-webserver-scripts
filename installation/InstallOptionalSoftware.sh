@@ -43,6 +43,9 @@ fi
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 nala_wrapper="${HOME}/installation/nala_wrapper.sh"
 
+
+PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION')"
+
 if [ "`/usr/bin/hostname | /bin/grep "^ws-"`" != "" ]
 then
 	${HOME}/application/InstallApplication.sh &
