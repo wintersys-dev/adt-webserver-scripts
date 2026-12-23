@@ -60,6 +60,7 @@ usage() {
 Usage: $0 [--flavor nginx|freenginx] [--driver nala|source] [--app NAME] [OPTIONS]
   --flavor FLAVOR         nginx or freenginx (default: nginx)
   --driver DRIVER         nala or source (default: nala for nginx, source for freenginx)
+  --webroot WEBROOT       webroot of the application (for example: /var/www/html/joomla)             
   --app NAME              App template in apps/ (e.g. static, joomla, wordpress, drupal, moodle)
   --php-socket PATH       PHP-FPM Unix socket (auto-detected if omitted for PHP apps)
   --version VERSION       Version number (required for source)
@@ -82,6 +83,7 @@ validate_arguments() {
                 case "$1" in
                         --flavor)       [ "$#" -ge 2 ] || die "Missing flavor"; NGINX_FLAVOR="$2"; shift 2 ;;
                         --driver)       [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
+                        --webroot)      [ "$#" -ge 2 ] || die "Missing webroot"; WEBROOT="$2"; shift 2 ;;
                         --app)          [ "$#" -ge 2 ] || die "Missing app"; NGINX_APP="$2"; shift 2 ;;
                         --php-socket)   [ "$#" -ge 2 ] || die "Missing php-socket"; PHP_SOCKET="$2"; shift 2 ;;
                         --version)      [ "$#" -ge 2 ] || die "Missing version"; NGINX_VERSION="$2"; shift 2 ;;
