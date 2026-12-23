@@ -3,24 +3,21 @@
 #: Purpose:     Modular NGINX & freenginx pluggable installer orchestrator
 #: Author:      Peter Winter
 #: Date:        23/12/2026
-#: Version:     1.2
+#: Version:     1.3
 set -eu
 umask 022
 
-if [ -r /home/homedir.dat ]
-then
+if [ -r /home/homedir.dat ]; then
         HOME="$("${CAT:-cat}" /home/homedir.dat)"
         [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-elif [ -r /home/buildhome.dat ]
-then
+elif [ -r /home/buildhome.dat ]; then
         HOME="$("${CAT:-cat}" /home/buildhome.dat)"
         [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 else
         HOME="/root"
 fi
 
-if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
-then
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
         "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
         exit 0
 fi
@@ -39,6 +36,8 @@ NGINX_BRANCH="mainline"
 NGINX_PORT="80"
 BIND_ADDRESS="0.0.0.0"
 NGINX_USER="www-data"
+NGINX_APP="static"
+PHP_SOCKET=""
 SSL_CERT=""
 SSL_KEY=""
 SERVER_NAME="_"
@@ -55,9 +54,11 @@ NGINX_BIN="/usr/sbin/nginx"
 
 usage() {
         "${CAT:-cat}" <<EOF
-Usage: $0 [--flavor nginx|freenginx] [--driver nala|source] [--version VERSION] [OPTIONS]
+Usage: $0 [--flavor nginx|freenginx] [--driver nala|source] [--app static|joomla] [OPTIONS]
   --flavor FLAVOR         nginx or freenginx (default: nginx)
   --driver DRIVER         nala or source (default: nala for nginx, source for freenginx)
+  --app APP               Vhost profile: static or joomla (default: static)
+  --php-socket PATH       PHP-FPM Unix socket (auto-detected if omitted in joomla mode)
   --version VERSION       Version number (required for source)
   --branch BRANCH         mainline or stable (default: mainline)
   --port PORT             HTTP port (default: 80)
@@ -78,6 +79,8 @@ validate_arguments() {
                 case "$1" in
                         --flavor)       [ "$#" -ge 2 ] || die "Missing flavor"; NGINX_FLAVOR="$2"; shift 2 ;;
                         --driver)       [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
+                        --app)          [ "$#" -ge 2 ] || die "Missing app"; NGINX_APP="$2"; shift 2 ;;
+                        --php-socket)   [ "$#" -ge 2 ] || die "Missing php-socket"; PHP_SOCKET="$2"; shift 2 ;;
                         --version)      [ "$#" -ge 2 ] || die "Missing version"; NGINX_VERSION="$2"; shift 2 ;;
                         --branch)       [ "$#" -ge 2 ] || die "Missing branch"; NGINX_BRANCH="$2"; shift 2 ;;
                         --port)         [ "$#" -ge 2 ] || die "Missing port"; NGINX_PORT="$2"; shift 2 ;;
@@ -97,6 +100,7 @@ validate_arguments() {
         fi
         case "${DRIVER}" in nala|source) ;; *) die "Unsupported driver: ${DRIVER}" ;; esac
         [ "${NGINX_FLAVOR}" = "freenginx" ] && [ "${DRIVER}" = "nala" ] && die "freenginx requires --driver source"
+        case "${NGINX_APP}" in static|joomla) ;; *) die "Unsupported app profile: ${NGINX_APP}" ;; esac
         case "${NGINX_BRANCH}" in mainline|stable) ;; *) die "Unsupported branch: ${NGINX_BRANCH}" ;; esac
 
         if [ -n "${NGINX_VERSION}" ]; then
@@ -108,6 +112,13 @@ validate_arguments() {
         if [ -n "${SSL_CERT}" ] || [ -n "${SSL_KEY}" ]; then
                 [ -r "${SSL_CERT}" ] || die "Unreadable SSL cert: ${SSL_CERT}"
                 [ -r "${SSL_KEY}" ] || die "Unreadable SSL key: ${SSL_KEY}"
+        fi
+
+        if [ "${NGINX_APP}" = "joomla" ] && [ -z "${PHP_SOCKET}" ]; then
+                for SOCK in /run/php/php*-fpm.sock; do
+                        [ -S "${SOCK}" ] && PHP_SOCKET="${SOCK}"
+                done
+                [ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php8.3-fpm.sock"
         fi
 }
 
@@ -150,7 +161,7 @@ prepare_environment() {
         "${ID:-id}" "${NGINX_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${NGINX_USER}" --home-dir /nonexistent --shell /usr/sbin/nologin "${NGINX_USER}"
 }
 configure_software() {
-        log "Writing shared ${NGINX_FLAVOR} configuration"
+        log "Writing shared ${NGINX_FLAVOR} configuration (app: ${NGINX_APP})"
         "${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets" "${WEBROOT}" "${LOGDIR}" /var/cache/nginx
         "${RM:-rm}" -f "${CONFIG_FILE}"
 
@@ -228,6 +239,38 @@ more_set_headers "Referrer-Policy: strict-origin-when-cross-origin";
 more_set_headers "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()";
 EOF
 
+        if [ "${NGINX_APP}" = "joomla" ]; then
+                "${CAT:-cat}" > "${CONFIGDIR}/snippets/app-routes.conf" <<EOF
+    index index.php index.html;
+    client_max_body_size 64M;
+
+    location / {
+        try_files \$uri \$uri/ /index.php?\$args;
+    }
+
+    location ~ \\.php\$ {
+        try_files \$uri =404;
+        fastcgi_split_path_info ^(.+\\.php)(/.+)\$;
+        fastcgi_pass unix:${PHP_SOCKET};
+        fastcgi_index index.php;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
+        fastcgi_param HTTP_EARLY_DATA \$ssl_early_data;
+        fastcgi_read_timeout 300;
+    }
+
+    location ~* /(images|cache|media|logs|tmp)/.*\\.(php|pl|py|jsp|asp|sh|cgi)\$ { return 403; }
+    location ~* (^|/)\\. { deny all; }
+    location = /configuration.php { deny all; }
+    location ~* \\.(ico|pdf|flv|jpg|jpeg|png|gif|webp|svg|js|css|swf|woff2?)\$ { expires 30d; access_log off; }
+EOF
+        else
+                "${CAT:-cat}" > "${CONFIGDIR}/snippets/app-routes.conf" <<'EOF'
+    index index.html index.htm;
+    location / { try_files $uri $uri/ =404; }
+EOF
+        fi
+
         if [ -n "${SSL_CERT}" ] && [ -n "${SSL_KEY}" ]; then
                 "${CAT:-cat}" > "${CONFIGDIR}/conf.d/default.conf" <<EOF
 server {
@@ -242,13 +285,12 @@ server {
     http2 on;
     server_name ${SERVER_NAME};
     root ${WEBROOT};
-    index index.html index.htm;
     ssl_certificate     ${SSL_CERT};
     ssl_certificate_key ${SSL_KEY};
     include ${CONFIGDIR}/snippets/ssl-quic-hardened.conf;
     if (\$ssl_early_data = "1") { set \$early_unsafe "\${request_method}"; }
     if (\$early_unsafe ~* "^(POST|PUT|DELETE|PATCH)$") { return 425; }
-    location / { try_files \$uri \$uri/ =404; }
+    include ${CONFIGDIR}/snippets/app-routes.conf;
     location = /nginx-health { access_log off; return 200 "OK\n"; }
 }
 EOF
@@ -258,8 +300,7 @@ server {
     listen ${LISTEN_DIRECTIVE};
     server_name ${SERVER_NAME};
     root ${WEBROOT};
-    index index.html index.htm;
-    location / { try_files \$uri \$uri/ =404; }
+    include ${CONFIGDIR}/snippets/app-routes.conf;
     location = /nginx-health { access_log off; return 200 "OK\n"; }
 }
 EOF
@@ -272,7 +313,7 @@ EOF
 apply_permissions() {
         "${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
         "${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets"
-        "${CHMOD:-chmod}" 644 "${CONFIG_FILE}" "${CONFIGDIR}/conf.d/default.conf" "${CONFIGDIR}/snippets/ssl-quic-hardened.conf"
+        "${CHMOD:-chmod}" 644 "${CONFIG_FILE}" "${CONFIGDIR}/conf.d/default.conf" "${CONFIGDIR}/snippets/"*.conf
         "${CHOWN:-chown}" -R "${NGINX_USER}:${NGINX_USER}" "${LOGDIR}" /var/cache/nginx "${WEBROOT}"
         "${CHMOD:-chmod}" 750 "${LOGDIR}" && "${CHMOD:-chmod}" 755 "${WEBROOT}"
 }
@@ -295,7 +336,7 @@ activate_services() {
 verify_installation() {
         "${NGINX_BIN}" -v
         "${SYSTEMCTL:-systemctl}" is-active --quiet nginx.service || die "nginx service is not active."
-        "${PRINTF:-printf}" "%s (%s) ready on %s:%s\n" "${NGINX_FLAVOR}" "${DRIVER}" "${BIND_ADDRESS}" "${NGINX_PORT}"
+        "${PRINTF:-printf}" "%s (%s/%s) ready on %s:%s\n" "${NGINX_FLAVOR}" "${DRIVER}" "${NGINX_APP}" "${BIND_ADDRESS}" "${NGINX_PORT}"
 }
 
 trap cleanup EXIT
@@ -304,3 +345,4 @@ trap 'exit 1' HUP INT TERM
 validate_arguments "$@"; check_environment; check_dependencies; check_existing_installation
 prepare_environment; driver_acquire_software; driver_install_software; configure_software
 apply_permissions; register_services; activate_services; verify_installation
+
