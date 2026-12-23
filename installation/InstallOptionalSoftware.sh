@@ -51,8 +51,12 @@ then
 		#${HOME}/installation/InstallPHPBase.sh
 		#${HOME}/installation/InstallApplicationLanguage.sh
 		${HOME}/installation/InstallPHP.sh --manifest ${HOME}/installation/manifests/default.manifest --version 8.5  --extensions apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap,imagick
-		${HOME}/installation/InstallApplicationLanguageLibraries.sh
-		${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh
+		if [ "$(${HOME}/utilities/processing/RunServiceCommand.sh php8.5-fpm status | /bin/grep 'active (running)')" != "" ]
+		then
+			/bin/touch
+		fi
+		#${HOME}/installation/InstallApplicationLanguageLibraries.sh
+		#${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh
 	fi
 	${HOME}/installation/InstallWebserver.sh
 elif [ "`/usr/bin/hostname | /bin/grep "^rp-"`" != "" ]
