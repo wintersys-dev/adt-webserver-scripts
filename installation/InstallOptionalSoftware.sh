@@ -67,9 +67,7 @@ else
 #InstallAuthenticator.sh
 fi
 
-#InstallMariaDBClient.sh
-#InstallMySQLClient.sh
-#InstallPostgresClient.sh
+${HOME}/installation/InstallDatabaseClient.sh
 
 install_goofy_fs_script="${HOME}/installation/InstallGoofyFS.sh"
 install_geese_fs_script="${HOME}/installation/InstallGeeseFS.sh"
