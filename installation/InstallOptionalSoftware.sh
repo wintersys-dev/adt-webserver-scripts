@@ -44,20 +44,16 @@ check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 nala_wrapper="${HOME}/installation/nala_wrapper.sh"
 
 
-#InstallApplicationTooling.sh
-#InstallDrush.sh
 #InstallFuse3.sh
 #InstallGeeseFS.sh
 #InstallGoofyFS.sh
 
-#InstallWPCLI.sh
 
 if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 then
 	${HOME}/installation/InstallPHPBase.sh
 	${HOME}/installation/InstallApplicationLanguage.sh
 	${HOME}/installation/InstallApplicationLanguageLibraries.sh
-	${HOME}/installation/InstallComposer.sh
 fi
 
 if [ "$("${check_build_style_script}" 'APACHE:')" = "1" ] || [ "$("${check_build_style_script}" 'NGINX:')" = "1" ] || [ "$("${check_build_style_script}" 'LIGHTTPD:')" = "1" ]
@@ -74,6 +70,8 @@ fi
 #InstallMariaDBClient.sh
 #InstallMySQLClient.sh
 #InstallPostgresClient.sh
+
+${HOME}/installation/InstallApplicationTooling.sh
 
 
 if [ "$("${check_build_style_script}" 'FAIL2BAN:active')" = "1" ]
