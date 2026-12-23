@@ -71,6 +71,8 @@ ${HOME}/installation/InstallDatabaseClient.sh
 ${HOME}/installation/InstallApplicationTooling.sh
 ${HOME}/installation/InstallDatastoreMountTools.sh
 
+${HOME}/installation/InstallFuse3.sh
+
 
 if [ "$("${check_build_style_script}" 'FAIL2BAN:active')" = "1" ]
 then
