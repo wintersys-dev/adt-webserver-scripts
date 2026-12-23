@@ -43,25 +43,28 @@ fi
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 nala_wrapper="${HOME}/installation/nala_wrapper.sh"
 
-
-#InstallFuse3.sh
-#InstallGeeseFS.sh
-#InstallGoofyFS.sh
-
-
-if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
-then
-	${HOME}/installation/InstallPHPBase.sh
-	${HOME}/installation/InstallApplicationLanguage.sh
-	${HOME}/installation/InstallApplicationLanguageLibraries.sh
-fi
-
 if [ "$("${check_build_style_script}" 'APACHE:')" = "1" ] || [ "$("${check_build_style_script}" 'NGINX:')" = "1" ] || [ "$("${check_build_style_script}" 'LIGHTTPD:')" = "1" ]
 then
+if [ "`/usr/bin/hostname | /bin/grep "\-wp-"`" != "" ]
+then
+	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
+	then
+		${HOME}/installation/InstallPHPBase.sh
+		${HOME}/installation/InstallApplicationLanguage.sh
+		${HOME}/installation/InstallApplicationLanguageLibraries.sh
+	fi
 	${HOME}/installation/InstallWebserver.sh
-else
+elif [ "`/usr/bin/hostname | /bin/grep "\-rp-"`" != "" ]
+then
 	${HOME}/installation/InstallReverseProxy.sh
-else
+elif [ "`/usr/bin/hostname | /bin/grep "\-auth-"`" != "" ]
+then
+	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
+	then
+		${HOME}/installation/InstallPHPBase.sh
+		${HOME}/installation/InstallApplicationLanguage.sh
+		${HOME}/installation/InstallApplicationLanguageLibraries.sh
+	fi
 	${HOME}/installation/InstallAuthenticator.sh
 fi
 
@@ -85,4 +88,3 @@ then
         "${nala_wrapper}" install -y --no-install-recommends msmtp msmtp-mta mailutils
 fi
 
-${HOME}/installation/InstallDatabase.sh
