@@ -113,6 +113,7 @@ validate_arguments() {
                 *) FPM_LISTEN="127.0.0.1:${FPM_LISTEN}" ;;
         esac
 }
+
 check_environment() {
         [ "$(id -u)" -eq 0 ] || die "Run as root."
         [ -x "$NALA_WRAPPER" ] || die "Missing nala_wrapper.sh: $NALA_WRAPPER"
@@ -154,26 +155,26 @@ ensure_php_repository() {
                         log "Adding Ondrej Sury PHP repository for Debian ($OS_CODENAME)"
                         "$NALA_WRAPPER" install --no-install-recommends -y ca-certificates apt-transport-https
                         mkdir -p /usr/share/keyrings
-                        SURY_SCHEME="https"
                         SURY_HOST="packages.sury.org"
-                        SURY_URL="${SURY_SCHEME}://${SURY_HOST}/php"
-                        wget -qO /usr/share/keyrings/deb.sury.org-php.gpg "${SURY_URL}/apt.gpg" ||
+                        SURY_PATH="/php"
+                        wget -qO /usr/share/keyrings/deb.sury.org-php.gpg "https://${SURY_HOST}${SURY_PATH}/apt.gpg" ||
                                 die "Failed to download Sury GPG key"
                         chmod 644 /usr/share/keyrings/deb.sury.org-php.gpg
 
                         cat > /etc/apt/sources.list.d/php.sources <<EOF
 Types: deb
-URIs: ${SURY_URL}
+URIs: https://${SURY_HOST}${SURY_PATH}/
 Suites: ${OS_CODENAME}
 Components: main
 Signed-By: /usr/share/keyrings/deb.sury.org-php.gpg
 EOF
                         chmod 644 /etc/apt/sources.list.d/php.sources
+
                         ;;
                 ubuntu)
                         log "Adding ppa:ondrej/php repository for Ubuntu ($OS_CODENAME)"
                         command -v add-apt-repository >/dev/null 2>&1 ||
-                                "$NALA_WRAPPER" install --no-install-recommends -y software-properties-common
+                                "$NALA_WRAPPER" install -y software-properties-common
                         LC_ALL=C.UTF-8 add-apt-repository -y ppa:ondrej/php </dev/null ||
                                 die "Failed to add ppa:ondrej/php"
                         ;;
@@ -203,20 +204,18 @@ install_packages() {
                 IFS="$OLD_IFS"
         fi
 
-        "$NALA_WRAPPER" install --no-install-recommends -y $PKGS
+        "$NALA_WRAPPER" install -y $PKGS
 
         if [ "$CLI_ONLY" -eq 0 ]; then
                 ln -sf "/usr/sbin/${PHP_PREFIX}-fpm" /usr/sbin/php-fpm
         fi
 }
+
 install_composer() {
         [ "$INSTALL_COMPOSER" -eq 1 ] || return 0
         log "Installing Composer"
-        COMPOSER_SCHEME="https"
-        SIG_HOST="composer.github.io"
-        SETUP_HOST="getcomposer.org"
-        EXPECTED_SIG="$(wget -qO - "${COMPOSER_SCHEME}://${SIG_HOST}/installer.sig")"
-        wget -qO "$TMP/composer-setup.php" "${COMPOSER_SCHEME}://${SETUP_HOST}/installer"
+        EXPECTED_SIG="$(wget -qO - https://github.io)"
+        wget -qO "$TMP/composer-setup.php" https://getcomposer.org
         ACTUAL_SIG="$("$PHP_BIN" -r "echo hash_file('sha384', '$TMP/composer-setup.php');")"
         [ "$EXPECTED_SIG" = "$ACTUAL_SIG" ] || die "Composer installer signature mismatch"
         "$PHP_BIN" "$TMP/composer-setup.php" --install-dir=/usr/local/bin --filename=composer >/dev/null
@@ -263,6 +262,7 @@ resolve_auto_sizing() {
                 grep -q '^pm\.max_spare_servers=' "$MANIFEST_FPM" || printf 'pm.max_spare_servers=%s\n' "$MAX_SPARE" >> "$MANIFEST_FPM"
         fi
 }
+
 configure_software() {
         log "Configuring PHP and PHP-FPM"
 
