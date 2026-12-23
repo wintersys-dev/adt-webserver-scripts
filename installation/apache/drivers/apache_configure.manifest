@@ -1,0 +1,10 @@
+# Apache HTTP Server Build Manifest (Wintersys Agile Deployment Toolkit)
+--with-apr=/usr
+--with-apr-util=/usr
+--with-pcre=/usr
+--with-ssl=/usr
+--with-nghttp2=/usr
+--with-brotli=/usr
+--with-z=/usr
+CFLAGS=-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE
+LDFLAGS=-Wl,-z,relro -Wl,-z,now -pie
