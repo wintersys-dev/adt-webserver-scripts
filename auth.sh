@@ -152,10 +152,10 @@ X11Forwarding no" >> /etc/ssh/sshd_config.d/99-hardening.conf
 
 "${run_service_command_script}" "ssh" restart
 
-"${SED}" -i "s/managed=false/managed=true/" /etc/NetworkManager/NetworkManager.conf
-"${ECHO}" "[keyfile]
-unmanaged-devices=none" > /usr/lib/NetworkManager/conf.d/10-globally-managed-devices.conf
-"${run_service_command_script}" NetworkManager restart
+#"${SED}" -i "s/managed=false/managed=true/" /etc/NetworkManager/NetworkManager.conf
+#"${ECHO}" "[keyfile]
+#unmanaged-devices=none" > /usr/lib/NetworkManager/conf.d/10-globally-managed-devices.conf
+#"${run_service_command_script}" NetworkManager restart
 
 #Setup operational directories if needed
 if [ ! -d ${HOME}/logs/initialbuild ]
