@@ -98,11 +98,8 @@ validate_arguments() {
         done
 
         case "${NGINX_FLAVOR}" in nginx|freenginx) ;; *) die "Unsupported flavor: ${NGINX_FLAVOR}" ;; esac
-        if [ -z "${DRIVER}" ]; then
-                [ "${NGINX_FLAVOR}" = "freenginx" ] && DRIVER="source" || DRIVER="nala"
-        fi
-        case "${DRIVER}" in nala|source) ;; *) die "Unsupported driver: ${DRIVER}" ;; esac
-        [ "${NGINX_FLAVOR}" = "freenginx" ] && [ "${DRIVER}" = "nala" ] && die "freenginx requires --driver source"
+        case "${DRIVER}" in nala|source) ;; *) die "Unsupported driver: ${DRIVER} (expected: nala, source)" ;; esac
+        [ "${NGINX_FLAVOR}" = "freenginx" ] && [ "${DRIVER}" != "source" ] && die "freenginx requires explicit --driver source"
         case "${NGINX_BRANCH}" in mainline|stable) ;; *) die "Unsupported branch: ${NGINX_BRANCH}" ;; esac
 
         case "${NGINX_APP}" in *[!a-zA-Z0-9_-]*|"") die "Invalid app name: ${NGINX_APP}" ;; esac
