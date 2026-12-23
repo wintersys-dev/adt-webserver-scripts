@@ -174,7 +174,7 @@ EOF
                 ubuntu)
                         log "Adding ppa:ondrej/php repository for Ubuntu ($OS_CODENAME)"
                         command -v add-apt-repository >/dev/null 2>&1 ||
-                                "$NALA_WRAPPER" install -y software-properties-common
+                                "$NALA_WRAPPER" install --no-install-recommends -y software-properties-common
                         LC_ALL=C.UTF-8 add-apt-repository -y ppa:ondrej/php </dev/null ||
                                 die "Failed to add ppa:ondrej/php"
                         ;;
