@@ -43,7 +43,7 @@ fi
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 nala_wrapper="${HOME}/installation/nala_wrapper.sh"
 
-if [ "`/usr/bin/hostname | /bin/grep "^wp-"`" != "" ]
+if [ "`/usr/bin/hostname | /bin/grep "^ws-"`" != "" ]
 then
 	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 	then
