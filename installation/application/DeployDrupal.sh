@@ -185,11 +185,28 @@ find "${PROJECT_DIR}" -type f -exec chmod 644 {} +
 chmod 755 "${PROJECT_DIR}/vendor/bin/"*
 
 if [ -f "${SETTINGS_FILE}" ]; then
+        chmod 755 "${PROJECT_DIR}/web/sites/default"
         "${CHMOD:-chmod}" 640 "${SETTINGS_FILE}"
         "${PRINTF:-printf}" '\n$settings["file_private_path"] = "%s/private";\n' "${PROJECT_DIR}" >> "${SETTINGS_FILE}"
+
+        if [ -n "${DB_SSL_CA}" ]; then
+                php -r '
+                        $file = $argv[1];
+                        $ca = $argv[2];
+                        $code = file_get_contents($file);
+                        if (strpos($code, "MYSQL_ATTR_SSL_CA") === false) {
+                                $needle = "\x27driver\x27 => \x27mysql\x27,";
+                                $replace = $needle . "\n  \x27pdo\x27 => [\n    \PDO::MYSQL_ATTR_SSL_CA => \x27" . addslashes($ca) . "\x27,\n    \PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => FALSE,\n  ],";
+                                $code = str_replace($needle, $replace, $code);
+                                file_put_contents($file, $code);
+                        }
+                ' "${SETTINGS_FILE}" "${DB_SSL_CA}"
+        fi
+
         "${CHMOD:-chmod}" 440 "${SETTINGS_FILE}"
 fi
 "${CHMOD:-chmod}" 555 "${PROJECT_DIR}/web/sites/default"
+
 
 [ -f "${SETTINGS_FILE}" ] || die "settings.php was not generated."
 "${PRINTF:-printf}" "%s deployed and configured at %s (-> %s/web)\n" "${DRUPAL_FLAVOR}" "${WEBROOT}" "${PROJECT_DIR}"
