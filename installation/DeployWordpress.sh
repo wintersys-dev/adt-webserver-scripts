@@ -3,7 +3,7 @@
 #: Purpose:     Automated CLI WordPress downloader, verifier & headless installer
 #: Author:      Peter Winter
 #: Date:        23/12/2026
-#: Version:     1.0
+#: Version:     1.1
 set -eu
 umask 022
 
@@ -35,6 +35,7 @@ DB_NAME=""
 DB_USER=""
 DB_PASS=""
 DB_PREFIX="wp_"
+DB_SSL_CA=""
 TMP="/var/tmp/wp-deploy-$$"
 
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
@@ -56,6 +57,7 @@ while [ "$#" -gt 0 ]; do
                 --db-user)        DB_USER="$2"; shift 2 ;;
                 --db-pass)        DB_PASS="$2"; shift 2 ;;
                 --db-prefix)      DB_PREFIX="$2"; shift 2 ;;
+                --db-ssl-ca)      DB_SSL_CA="$2"; shift 2 ;;
                 -h|--help)
                         echo "Usage: $0 --url URL --db-name DB --db-user USER --db-pass PASS --admin-password PASS --admin-email EMAIL [OPTIONS]"
                         exit 0 ;;
@@ -72,6 +74,10 @@ done
 [ -n "${DB_NAME}" ] && [ -n "${DB_USER}" ] && [ -n "${DB_PASS}" ] || die "--db-name, --db-user, and --db-pass are required."
 [ -n "${ADMIN_PASSWORD}" ] && [ -n "${ADMIN_EMAIL}" ] || die "--admin-password and --admin-email are required."
 [ ! -f "${WEBROOT}/wp-config.php" ] || die "WordPress is already installed in ${WEBROOT}"
+
+if [ -n "${DB_SSL_CA}" ]; then
+        [ -r "${DB_SSL_CA}" ] || die "Unreadable DB SSL CA file: ${DB_SSL_CA}"
+fi
 
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
@@ -116,6 +122,20 @@ if [ ! -x "${WP_CLI_BIN}" ]; then
         install -m 755 "${TMP}/wp-cli.phar" "${WP_CLI_BIN}"
 fi
 
+EXTRA_PHP_FILE="${TMP}/wp-extra.php"
+"${CAT:-cat}" > "${EXTRA_PHP_FILE}" <<'PHP'
+define( 'DISALLOW_FILE_EDIT', true );
+define( 'FS_METHOD', 'direct' );
+PHP
+
+if [ -n "${DB_SSL_CA}" ]; then
+        "${CAT:-cat}" >> "${EXTRA_PHP_FILE}" <<PHP
+define( 'MYSQL_CLIENT_FLAGS', MYSQLI_CLIENT_SSL );
+define( 'MYSQL_SSL_CA', '${DB_SSL_CA}' );
+PHP
+fi
+"${CHOWN:-chown}" "${WEB_USER}:${WEB_USER}" "${EXTRA_PHP_FILE}"
+
 log "Generating wp-config.php and running headless WordPress install as ${WEB_USER}"
 su -s /bin/sh "${WEB_USER}" -c "php '${WP_CLI_BIN}' config create \
         --path='${WEBROOT}' \
@@ -124,10 +144,7 @@ su -s /bin/sh "${WEB_USER}" -c "php '${WP_CLI_BIN}' config create \
         --dbpass='${DB_PASS}' \
         --dbhost='${DB_HOST}' \
         --dbprefix='${DB_PREFIX}' \
-        --extra-php <<'PHP'
-define( 'DISALLOW_FILE_EDIT', true );
-define( 'FS_METHOD', 'direct' );
-PHP" || die "wp config create failed"
+        --extra-php < '${EXTRA_PHP_FILE}'" || die "wp config create failed"
 
 su -s /bin/sh "${WEB_USER}" -c "php '${WP_CLI_BIN}' core install \
         --path='${WEBROOT}' \
@@ -149,3 +166,4 @@ fi
 
 [ -f "${WEBROOT}/wp-config.php" ] || die "wp-config.php was not generated."
 "${PRINTF:-printf}" "WordPress (%s) deployed and configured at %s (%s)\n" "${WP_VERSION}" "${SITE_URL}" "${WEBROOT}"
+
