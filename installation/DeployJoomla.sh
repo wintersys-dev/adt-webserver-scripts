@@ -3,7 +3,7 @@
 #: Purpose:     Automated CLI Joomla downloader, verifier & headless installer
 #: Author:      Peter Winter
 #: Date:        23/12/2026
-#: Version:     1.1
+#: Version:     1.2
 set -eu
 umask 022
 
@@ -36,6 +36,7 @@ DB_NAME=""
 DB_USER=""
 DB_PASS=""
 DB_PREFIX="jos_"
+DB_SSL_CA=""
 TMP="/var/tmp/joomla-deploy-$$"
 
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
@@ -58,6 +59,7 @@ while [ "$#" -gt 0 ]; do
                 --db-user)        DB_USER="$2"; shift 2 ;;
                 --db-pass)        DB_PASS="$2"; shift 2 ;;
                 --db-prefix)      DB_PREFIX="$2"; shift 2 ;;
+                --db-ssl-ca)      DB_SSL_CA="$2"; shift 2 ;;
                 -h|--help)
                         echo "Usage: $0 --db-name DB --db-user USER --db-pass PASS --admin-password PASS --admin-email EMAIL [OPTIONS]"
                         exit 0 ;;
@@ -73,6 +75,13 @@ done
 [ -n "${DB_NAME}" ] && [ -n "${DB_USER}" ] && [ -n "${DB_PASS}" ] || die "--db-name, --db-user, and --db-pass are required."
 [ -n "${ADMIN_PASSWORD}" ] && [ -n "${ADMIN_EMAIL}" ] || die "--admin-password and --admin-email are required."
 [ ! -f "${WEBROOT}/configuration.php" ] || die "Joomla is already installed in ${WEBROOT}"
+
+if [ -n "${DB_SSL_CA}" ]; then
+        [ -r "${DB_SSL_CA}" ] || die "Unreadable DB SSL CA file: ${DB_SSL_CA}"
+fi
+
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 "${MKDIR:-mkdir}" -p "${TMP}" "${WEBROOT}"
 "${CHMOD:-chmod}" 700 "${TMP}"
@@ -102,6 +111,11 @@ fi
 log "Extracting Joomla into ${WEBROOT}"
 tar -xzf "${TMP}/${ARCHIVE}" -C "${WEBROOT}" || die "Extraction failed"
 "${CHOWN:-chown}" -R "${WEB_USER}:${WEB_USER}" "${WEBROOT}"
+DB_SSL_OPTS=""
+if [ -n "${DB_SSL_CA}" ]; then
+        DB_SSL_OPTS="--db-encryption=2 --db-ssl-ca='${DB_SSL_CA}' --db-ssl-verify-server-cert=1"
+fi
+
 log "Running Joomla headless CLI installer as ${WEB_USER}"
 su -s /bin/sh "${WEB_USER}" -c "php '${WEBROOT}/installation/joomla.php' install \
         --site-name='${SITE_NAME}' \
@@ -115,6 +129,7 @@ su -s /bin/sh "${WEB_USER}" -c "php '${WEBROOT}/installation/joomla.php' install
         --db-user='${DB_USER}' \
         --db-pass='${DB_PASS}' \
         --db-prefix='${DB_PREFIX}' \
+        ${DB_SSL_OPTS} \
         --no-interaction" || die "Joomla CLI installation failed"
 
 log "Removing installation directory and hardening permissions"
@@ -128,8 +143,6 @@ if [ -f "${WEBROOT}/configuration.php" ]; then
         "${CHMOD:-chmod}" 440 "${WEBROOT}/configuration.php"
 fi
 
-trap cleanup EXIT
-trap 'exit 1' HUP INT TERM
-
 [ -f "${WEBROOT}/configuration.php" ] || die "configuration.php was not generated."
 "${PRINTF:-printf}" "Joomla %s deployed and configured in %s\n" "${JOOMLA_VERSION}" "${WEBROOT}"
+
