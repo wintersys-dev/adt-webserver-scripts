@@ -41,8 +41,8 @@ then
 fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 nala_wrapper="${HOME}/installation/nala_wrapper.sh"
-
 
 PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION')"
 
@@ -53,8 +53,8 @@ then
 	then
 		#${HOME}/installation/InstallPHPBase.sh
 		#${HOME}/installation/InstallApplicationLanguage.sh
-		${HOME}/installation/InstallPHP.sh --manifest ${HOME}/installation/manifests/default.manifest --version 8.5  --extensions apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap,imagick
-		if [ "$(${HOME}/utilities/processing/RunServiceCommand.sh php8.5-fpm status | /bin/grep 'active (running)')" != "" ]
+		${HOME}/installation/InstallPHP.sh --manifest ${HOME}/installation/manifests/default.manifest --version ${PHP_VERSION} --extensions apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap,imagick
+		if [ "$(${HOME}/utilities/processing/RunServiceCommand.sh php${PHP_VERSION}-fpm status | /bin/grep 'active (running)')" != "" ]
 		then
 			/bin/touch ${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh
 		fi
@@ -73,9 +73,9 @@ then
 		#${HOME}/installation/InstallApplicationLanguage.sh
 		#${HOME}/installation/InstallApplicationLanguageLibraries.sh
 		#${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh
-		${HOME}/installation/InstallPHP.sh --manifest ${HOME}/installation/manifests/default.manifest --version 8.5  --extensions apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap,imagick
+		${HOME}/installation/InstallPHP.sh --manifest ${HOME}/installation/manifests/default.manifest --version ${PHP_VERSION} --extensions apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap,imagick
 		
-		if [ "$(${HOME}/utilities/processing/RunServiceCommand.sh php8.5-fpm status | /bin/grep 'active (running)')" != "" ]
+		if [ "$(${HOME}/utilities/processing/RunServiceCommand.sh php${PHP_VERSION}-fpm status | /bin/grep 'active (running)')" != "" ]
 		then
 			/bin/touch ${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh
 		fi
