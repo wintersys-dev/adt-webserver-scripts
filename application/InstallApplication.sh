@@ -114,13 +114,13 @@ else
 	"${MKDIR}" -p /var/www/html
 fi
 
-if [ "${archive_id}" = "" ]
-then
+#if [ "${archive_id}" = "" ]
+#then
 	# First make sure that the php modules required for the current application are installed to satisfy any checks that are issued during installation
 	#"${install_application_language_libraries_script}" ${BUILDOS}
 	#"${configure_application_language_settings_script}"
-	"${run_service_command_script}" php${PHP_VERSION}-fpm restart 2>/dev/null
-fi
+#	"${run_service_command_script}" php${PHP_VERSION}-fpm restart 2>/dev/null
+#fi
 
 #"${install_application_tooling_script}" "${BUILDOS}" "pre"
 
