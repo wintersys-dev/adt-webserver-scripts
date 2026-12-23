@@ -233,6 +233,10 @@ ssl_early_data on;
 http3 on;
 quic_retry on;
 quic_gso on;
+EOF
+
+        if "${NGINX_BIN}" -V 2>&1 | "${GREP:-grep}" -q "headers-more"; then
+                "${CAT:-cat}" >> "${CONFIGDIR}/snippets/ssl-quic-hardened.conf" <<'EOF'
 more_clear_headers Server X-Powered-By X-AspNet-Version X-Runtime;
 more_set_headers "Alt-Svc: h3=\":443\"; ma=86400";
 more_set_headers "Strict-Transport-Security: max-age=63072000; includeSubDomains";
@@ -241,20 +245,24 @@ more_set_headers "X-Content-Type-Options: nosniff";
 more_set_headers "Referrer-Policy: strict-origin-when-cross-origin";
 more_set_headers "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()";
 EOF
+        else
+                "${CAT:-cat}" >> "${CONFIGDIR}/snippets/ssl-quic-hardened.conf" <<'EOF'
+add_header Alt-Svc 'h3=":443"; ma=86400' always;
+add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+add_header X-Frame-Options "SAMEORIGIN" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+EOF
+        fi
 
         "${SED:-sed}" \
-                -e "s|__PHP_SOCKET__|${PHP_SOCKET}|g" \
-                -e "s|__WEBROOT__|${WEBROOT}|g" \
-                "${APP_TEMPLATE}" > "${CONFIGDIR}/snippets/app-routes.conf"
+        -e "s|__PHP_SOCKET__|${PHP_SOCKET}|g" \
+        -e "s|__WEBROOT__|${WEBROOT}|g" \
+        "${APP_TEMPLATE}" > "${CONFIGDIR}/snippets/app-routes.conf"
 
         if [ -n "${SSL_CERT}" ] && [ -n "${SSL_KEY}" ]; then
                 "${CAT:-cat}" > "${CONFIGDIR}/conf.d/default.conf" <<EOF
-server {
-    listen ${LISTEN_DIRECTIVE};
-    server_name ${SERVER_NAME};
-    location ^~ /.well-known/acme-challenge/ { root ${WEBROOT}; default_type "text/plain"; try_files \$uri =404; }
-    location / { return 301 https://\$host\$request_uri; }
-}
 server {
     listen ${SSL_TCP_LISTEN};
     listen ${SSL_UDP_LISTEN};
