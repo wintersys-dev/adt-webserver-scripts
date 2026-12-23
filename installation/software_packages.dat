@@ -11,6 +11,8 @@ gawk
 golang-go 
 ipcalc
 lynx 
+postgresql-client
+mariadb-client
 s3cmd 
 python3-dateutil
 libfuse3-dev 
