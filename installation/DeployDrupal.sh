@@ -3,7 +3,7 @@
 #: Purpose:     Automated CLI Drupal & Drupal CMS installer via Composer & Drush
 #: Author:      Peter Winter
 #: Date:        23/12/2026
-#: Version:     1.0
+#: Version:     1.1
 set -eu
 umask 022
 
@@ -37,6 +37,7 @@ DB_PORT="3306"
 DB_NAME=""
 DB_USER=""
 DB_PASS=""
+DB_SSL_CA=""
 TMP="/var/tmp/drupal-deploy-$$"
 
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
@@ -60,6 +61,7 @@ while [ "$#" -gt 0 ]; do
                 --db-name)        DB_NAME="$2"; shift 2 ;;
                 --db-user)        DB_USER="$2"; shift 2 ;;
                 --db-pass)        DB_PASS="$2"; shift 2 ;;
+                --db-ssl-ca)      DB_SSL_CA="$2"; shift 2 ;;
                 -h|--help)
                         echo "Usage: $0 [--flavor drupal|drupal-cms] --db-name DB --db-user USER --db-pass PASS --admin-password PASS --admin-email EMAIL [OPTIONS]"
                         exit 0 ;;
@@ -68,7 +70,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
-for CMD in curl php unzip git awk sed grep mkdir ln chown chmod rm su; do
+for CMD in curl php unzip git awk sed grep mkdir cp ln chown chmod rm su; do
         command -v "$CMD" >/dev/null 2>&1 || die "Missing dependency: $CMD"
 done
 
@@ -81,6 +83,10 @@ esac
 [ -n "${DB_NAME}" ] && [ -n "${DB_USER}" ] && [ -n "${DB_PASS}" ] || die "--db-name, --db-user, and --db-pass are required."
 [ -n "${ADMIN_PASSWORD}" ] && [ -n "${ADMIN_EMAIL}" ] || die "--admin-password and --admin-email are required."
 [ ! -f "${PROJECT_DIR}/web/sites/default/settings.php" ] || die "Drupal is already installed in ${PROJECT_DIR}"
+
+if [ -n "${DB_SSL_CA}" ]; then
+        [ -r "${DB_SSL_CA}" ] || die "Unreadable DB SSL CA file: ${DB_SSL_CA}"
+fi
 
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
@@ -112,6 +118,35 @@ if [ ! -x "${PROJECT_DIR}/vendor/bin/drush" ]; then
         log "Installing Drush CLI into project"
         su -s /bin/sh "${WEB_USER}" -c "COMPOSER_HOME=/var/cache/composer php '${COMPOSER_BIN}' require drush/drush --working-dir='${PROJECT_DIR}' --no-interaction --no-progress" || die "Failed to install Drush"
 fi
+SETTINGS_FILE="${PROJECT_DIR}/web/sites/default/settings.php"
+DEFAULT_SETTINGS="${PROJECT_DIR}/web/sites/default/default.settings.php"
+
+if [ -n "${DB_SSL_CA}" ]; then
+        log "Pre-configuring settings.php with PDO TLS CA verification"
+        "${CP:-cp}" "${DEFAULT_SETTINGS}" "${SETTINGS_FILE}"
+        "${CAT:-cat}" >> "${SETTINGS_FILE}" <<EOF
+
+\$databases['default']['default'] = [
+  'database' => '${DB_NAME}',
+  'username' => '${DB_USER}',
+  'password' => '${DB_PASS}',
+  'prefix' => '',
+  'host' => '${DB_HOST}',
+  'port' => '${DB_PORT}',
+  'isolation_level' => 'READ COMMITTED',
+  'driver' => '${DB_DRIVER}',
+  'namespace' => 'Drupal\\\\mysql\\\\Driver\\\\Database\\\\mysql',
+  'autoload' => 'core/modules/mysql/src/Driver/Database/mysql/',
+  'pdo' => [
+    \\PDO::MYSQL_ATTR_SSL_CA => '${DB_SSL_CA}',
+    \\PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => TRUE,
+  ],
+];
+EOF
+        "${CHOWN:-chown}" "${WEB_USER}:${WEB_USER}" "${SETTINGS_FILE}"
+        "${CHMOD:-chmod}" 640 "${SETTINGS_FILE}"
+fi
+
 DB_URL="${DB_DRIVER}://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
 
 log "Running Drush headless site:install as ${WEB_USER}"
@@ -149,7 +184,6 @@ find "${PROJECT_DIR}" -type d -exec chmod 755 {} +
 find "${PROJECT_DIR}" -type f -exec chmod 644 {} +
 chmod 755 "${PROJECT_DIR}/vendor/bin/"*
 
-SETTINGS_FILE="${PROJECT_DIR}/web/sites/default/settings.php"
 if [ -f "${SETTINGS_FILE}" ]; then
         "${CHMOD:-chmod}" 640 "${SETTINGS_FILE}"
         "${PRINTF:-printf}" '\n$settings["file_private_path"] = "%s/private";\n' "${PROJECT_DIR}" >> "${SETTINGS_FILE}"
@@ -159,3 +193,4 @@ fi
 
 [ -f "${SETTINGS_FILE}" ] || die "settings.php was not generated."
 "${PRINTF:-printf}" "%s deployed and configured at %s (-> %s/web)\n" "${DRUPAL_FLAVOR}" "${WEBROOT}" "${PROJECT_DIR}"
+
