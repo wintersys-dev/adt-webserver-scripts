@@ -3,7 +3,7 @@
 #: Purpose:     Top-level application dispatcher for The Wintersys Agile Deployment Toolkit
 #: Author:      Peter Winter
 #: Date:        23/12/2026
-#: Version:     1.0
+#: Version:     1.1
 set -eu
 
 if [ -r /home/homedir.dat ]; then
@@ -30,12 +30,18 @@ DB_NAME="$("${extract_config_value_script}" 'DBNAME')"
 DB_USER="$("${extract_config_value_script}" 'DBUSERNAME')"
 DB_PASS="$("${extract_config_value_script}" 'DBPASSWORD')"
 DB_HOST="$("${extract_config_value_script}" 'DBHOST' 2>/dev/null || printf '127.0.0.1')"
+DB_SSL_CA="$("${extract_config_value_script}" 'DBSSLCA' 2>/dev/null || true)"
 
 ADMIN_USER="$("${extract_config_value_script}" 'ADMINUSERNAME' 2>/dev/null || printf 'admin')"
 ADMIN_PASS="$("${extract_config_value_script}" 'ADMINPASSWORD')"
 ADMIN_EMAIL="$("${extract_config_value_script}" 'ADMINEMAIL')"
 
 SITE_URL="https://${WEBSITE_URL}"
+
+set --
+if [ -n "${DB_SSL_CA}" ] && [ -r "${DB_SSL_CA}" ]; then
+	set -- --db-ssl-ca "${DB_SSL_CA}"
+fi
 
 case "${APPLICATION_TYPE}" in
 	joomla)
@@ -48,7 +54,8 @@ case "${APPLICATION_TYPE}" in
 			--db-host "${DB_HOST}" \
 			--db-name "${DB_NAME}" \
 			--db-user "${DB_USER}" \
-			--db-pass "${DB_PASS}"
+			--db-pass "${DB_PASS}" \
+			"$@"
 		;;
 	wordpress)
 		exec "${APP_DIR}/DeployWordPress.sh" \
@@ -61,7 +68,8 @@ case "${APPLICATION_TYPE}" in
 			--db-host "${DB_HOST}" \
 			--db-name "${DB_NAME}" \
 			--db-user "${DB_USER}" \
-			--db-pass "${DB_PASS}"
+			--db-pass "${DB_PASS}" \
+			"$@"
 		;;
 	drupal|drupal-cms)
 		exec "${APP_DIR}/DeployDrupal.sh" \
@@ -74,7 +82,8 @@ case "${APPLICATION_TYPE}" in
 			--db-host "${DB_HOST}" \
 			--db-name "${DB_NAME}" \
 			--db-user "${DB_USER}" \
-			--db-pass "${DB_PASS}"
+			--db-pass "${DB_PASS}" \
+			"$@"
 		;;
 	moodle)
 		exec "${APP_DIR}/DeployMoodle.sh" \
@@ -89,10 +98,12 @@ case "${APPLICATION_TYPE}" in
 			--db-host "${DB_HOST}" \
 			--db-name "${DB_NAME}" \
 			--db-user "${DB_USER}" \
-			--db-pass "${DB_PASS}"
+			--db-pass "${DB_PASS}" \
+			"$@"
 		;;
 	*)
 		echo "ERROR: Unsupported APPLICATIONTYPE: ${APPLICATION_TYPE}" >&2
 		exit 1
 		;;
 esac
+
