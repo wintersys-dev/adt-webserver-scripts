@@ -3,7 +3,7 @@
 #: Purpose:     Automated CLI Moodle downloader, verifier & headless installer
 #: Author:      Peter Winter
 #: Date:        23/12/2026
-#: Version:     1.0
+#: Version:     1.1
 set -eu
 umask 022
 
@@ -40,6 +40,7 @@ DB_NAME=""
 DB_USER=""
 DB_PASS=""
 DB_PREFIX="mdl_"
+DB_SSL_CA=""
 TMP="/var/tmp/moodle-deploy-$$"
 
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
@@ -66,6 +67,7 @@ while [ "$#" -gt 0 ]; do
                 --db-user)        DB_USER="$2"; shift 2 ;;
                 --db-pass)        DB_PASS="$2"; shift 2 ;;
                 --db-prefix)      DB_PREFIX="$2"; shift 2 ;;
+                --db-ssl-ca)      DB_SSL_CA="$2"; shift 2 ;;
                 -h|--help)
                         echo "Usage: $0 --url URL --db-name DB --db-user USER --db-pass PASS --admin-password PASS --admin-email EMAIL [OPTIONS]"
                         exit 0 ;;
@@ -82,6 +84,10 @@ done
 [ -n "${DB_NAME}" ] && [ -n "${DB_USER}" ] && [ -n "${DB_PASS}" ] || die "--db-name, --db-user, and --db-pass are required."
 [ -n "${ADMIN_PASSWORD}" ] && [ -n "${ADMIN_EMAIL}" ] || die "--admin-password and --admin-email are required."
 [ ! -f "${WEBROOT}/config.php" ] || die "Moodle is already installed in ${WEBROOT}"
+
+if [ -n "${DB_SSL_CA}" ]; then
+        [ -r "${DB_SSL_CA}" ] || die "Unreadable DB SSL CA file: ${DB_SSL_CA}"
+fi
 
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
@@ -111,24 +117,66 @@ log "Extracting Moodle into ${WEBROOT}"
 tar -xzf "${TMP}/${ARCHIVE}" --strip-components=1 -C "${WEBROOT}" || die "Extraction failed"
 "${CHOWN:-chown}" -R "${WEB_USER}:${WEB_USER}" "${WEBROOT}" "${DATAROOT}"
 "${CHMOD:-chmod}" 750 "${DATAROOT}"
-log "Running Moodle headless CLI installer as ${WEB_USER}"
-su -s /bin/sh "${WEB_USER}" -c "php '${WEBROOT}/admin/cli/install.php' \
-        --non-interactive \
-        --agree-license \
-        --wwwroot='${SITE_URL}' \
-        --dataroot='${DATAROOT}' \
-        --dbtype='${DB_TYPE}' \
-        --dbhost='${DB_HOST}' \
-        --dbport='${DB_PORT}' \
-        --dbname='${DB_NAME}' \
-        --dbuser='${DB_USER}' \
-        --dbpass='${DB_PASS}' \
-        --prefix='${DB_PREFIX}' \
-        --fullname='${FULL_NAME}' \
-        --shortname='${SHORT_NAME}' \
-        --adminuser='${ADMIN_USER}' \
-        --adminpass='${ADMIN_PASSWORD}' \
-        --adminemail='${ADMIN_EMAIL}'" || die "Moodle CLI installation failed"
+if [ -n "${DB_SSL_CA}" ]; then
+        log "Generating config.php and injecting TLS CA verification"
+        su -s /bin/sh "${WEB_USER}" -c "php '${WEBROOT}/admin/cli/install.php' \
+                --non-interactive \
+                --agree-license \
+                --skip-database \
+                --wwwroot='${SITE_URL}' \
+                --dataroot='${DATAROOT}' \
+                --dbtype='${DB_TYPE}' \
+                --dbhost='${DB_HOST}' \
+                --dbport='${DB_PORT}' \
+                --dbname='${DB_NAME}' \
+                --dbuser='${DB_USER}' \
+                --dbpass='${DB_PASS}' \
+                --prefix='${DB_PREFIX}' \
+                --fullname='${FULL_NAME}' \
+                --shortname='${SHORT_NAME}' \
+                --adminuser='${ADMIN_USER}' \
+                --adminpass='${ADMIN_PASSWORD}' \
+                --adminemail='${ADMIN_EMAIL}'" || die "Moodle config.php generation failed"
+
+        php -r '
+                $file = $argv[1];
+                $ca = $argv[2];
+                $code = file_get_contents($file);
+                $needle = "require_once(__DIR__ . '\''/lib/setup.php'\'');";
+                $ssl = "\$CFG->dboptions['\''ssl'\''] = ['\''ca'\'' => '\''" . addslashes($ca) . "'\''];\n\n" . $needle;
+                $code = str_replace($needle, $ssl, $code, $count);
+                if ($count !== 1) { exit(1); }
+                file_put_contents($file, $code);
+        ' "${WEBROOT}/config.php" "${DB_SSL_CA}" || die "Failed to inject TLS options into config.php"
+
+        log "Initializing Moodle database over TLS as ${WEB_USER}"
+        su -s /bin/sh "${WEB_USER}" -c "php '${WEBROOT}/admin/cli/install_database.php' \
+                --agree-license \
+                --fullname='${FULL_NAME}' \
+                --shortname='${SHORT_NAME}' \
+                --adminuser='${ADMIN_USER}' \
+                --adminpass='${ADMIN_PASSWORD}' \
+                --adminemail='${ADMIN_EMAIL}'" || die "Moodle TLS database installation failed"
+else
+        log "Running Moodle headless CLI installer as ${WEB_USER}"
+        su -s /bin/sh "${WEB_USER}" -c "php '${WEBROOT}/admin/cli/install.php' \
+                --non-interactive \
+                --agree-license \
+                --wwwroot='${SITE_URL}' \
+                --dataroot='${DATAROOT}' \
+                --dbtype='${DB_TYPE}' \
+                --dbhost='${DB_HOST}' \
+                --dbport='${DB_PORT}' \
+                --dbname='${DB_NAME}' \
+                --dbuser='${DB_USER}' \
+                --dbpass='${DB_PASS}' \
+                --prefix='${DB_PREFIX}' \
+                --fullname='${FULL_NAME}' \
+                --shortname='${SHORT_NAME}' \
+                --adminuser='${ADMIN_USER}' \
+                --adminpass='${ADMIN_PASSWORD}' \
+                --adminemail='${ADMIN_EMAIL}'" || die "Moodle CLI installation failed"
+fi
 
 log "Configuring Moodle background cron job (every minute)"
 "${PRINTF:-printf}" '* * * * * %s /usr/bin/php %s/admin/cli/cron.php >/dev/null 2>&1\n' \
@@ -146,3 +194,4 @@ fi
 
 [ -f "${WEBROOT}/config.php" ] || die "config.php was not generated."
 "${PRINTF:-printf}" "Moodle %s deployed and configured at %s (%s)\n" "${MOODLE_VERSION}" "${SITE_URL}" "${WEBROOT}"
+
