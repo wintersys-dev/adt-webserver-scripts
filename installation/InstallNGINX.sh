@@ -13,6 +13,11 @@ then
 
 fi
 
+get_from_datastore_script="${HOME}/services/datastore/operations/GetFromDatastore.sh"
+
+WEBSITE_URL="$("${extract_config_value_script}" 'WEBSITEURL')"
+SSL_GENERATION_SERVICE="$("${extract_config_value_script}" 'SSLGENERATIONSERVICE')"
+
 if [ "${SSL_GENERATION_SERVICE}" = "LETSENCRYPT" ]
 then
 	service_token="lets"
