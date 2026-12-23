@@ -48,8 +48,9 @@ then
 	${HOME}/application/InstallApplication.sh &
 	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 	then
-		${HOME}/installation/InstallPHPBase.sh
-		${HOME}/installation/InstallApplicationLanguage.sh
+		#${HOME}/installation/InstallPHPBase.sh
+		#${HOME}/installation/InstallApplicationLanguage.sh
+		${HOME}/installation/InstallPHP.sh
 		${HOME}/installation/InstallApplicationLanguageLibraries.sh
 		${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh
 	fi
