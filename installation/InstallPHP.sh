@@ -379,7 +379,7 @@ check_environment
 prepare_environment
 ensure_php_repository
 install_packages
-install_composer
+#install_composer
 configure_software
 activate_services
 verify_installation
