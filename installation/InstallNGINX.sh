@@ -13,6 +13,39 @@ then
 
 fi
 
+if [ "${SSL_GENERATION_SERVICE}" = "LETSENCRYPT" ]
+then
+	service_token="lets"
+elif [ "${SSL_GENERATION_SERVICE}" = "ZEROSSL" ]
+then
+	service_token="zero"
+fi
+
+ssl_bucket="$(${ECHO} ${WEBSITE_URL} | ${SED} 's/\./-/g')"
+ssl_bucket="${ssl_bucket}-${DNS_CHOICE}-${service_token}-ssl"
+
+"${ECHO}" "${0} $(${DATE}): Setting up the SSL certificates and keys"
+if [ ! -d ${HOME}/ssl/live/${WEBSITE_URL} ]
+then
+	"${MKDIR}" -p ${HOME}/ssl/live/${WEBSITE_URL}
+fi
+
+"${ECHO}" "${0} Configuring SSL certificate"
+count="0"
+while [ "${count}" -lt "5" ] && ( [ ! -f ${HOME}/ssl/live/${WEBSITE_URL}/fullchain.pem ] || [ ! -f ${HOME}/ssl/live/${WEBSITE_URL}/privkey.pem ] )
+do
+	"${get_from_datastore_script}" "ssl" "fullchain.pem" ${HOME}/ssl/live/${WEBSITE_URL}
+	"${get_from_datastore_script}" "ssl" "privkey.pem" ${HOME}/ssl/live/${WEBSITE_URL}
+	"${CHOWN}" -R www-data:www-data ${HOME}/ssl
+	"${CHMOD}" 400 ${HOME}/ssl/live/${WEBSITE_URL}/fullchain.pem ${HOME}/ssl/live/${WEBSITE_URL}/privkey.pem
+	count="$((count + 1))"
+done
+
+if [ "${count}" = "5" ]
+then
+	"${send_email_script}" "SSL CERFICICATES NOT SUCCESSFULLY INSTALLED" "The ssl certificates for a webserver have not been successfully installed" "ERROR"
+fi
+
 ${HOME}/installation/InstallNginx.sh --flavor nginx --driver nala --app joomla --server-name "www.the-galley.uk" --ssl-cert /path/to/fullchain.pem --ssl-key /path/to/privkey.pem
 #${HOME}/installation/InstallNginx.sh --flavor nginx --version 1.31.7 --app joomla
 #./InstallNginx.sh --flavor nginx --driver nala --app wordpress
