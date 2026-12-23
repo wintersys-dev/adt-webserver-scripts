@@ -171,7 +171,7 @@ then
 	"${TOUCH}" ${HOME}/runtime/BESPOKE_APPLICATION_INSTALLED
 fi
 
-"${install_application_tooling_script}" "${BUILDOS}" "post"
+#"${install_application_tooling_script}" "${BUILDOS}" "post"
 "${TOUCH}" ${HOME}/runtime/IMMUTABLE-WEBROOT-OFF
 "${TOUCH}" ${HOME}/runtime/MUTABLE-WEBROOT-ON
 "${RM}" -rf /var/www/html/.git
