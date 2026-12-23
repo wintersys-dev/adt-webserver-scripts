@@ -3,7 +3,7 @@
 #: Purpose:     Modular NGINX & freenginx pluggable installer orchestrator
 #: Author:      Peter Winter
 #: Date:        23/12/2026
-#: Version:     1.3
+#: Version:     1.4
 set -eu
 umask 022
 
@@ -43,6 +43,7 @@ SSL_KEY=""
 SERVER_NAME="_"
 
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/nginx/drivers}"
+APP_DIR="${APP_DIR:-${HOME}/installation/nginx/apps}"
 WEBROOT="/var/www/html"
 LOGDIR="/var/log/nginx"
 CONFIGDIR="/etc/nginx"
@@ -54,11 +55,11 @@ NGINX_BIN="/usr/sbin/nginx"
 
 usage() {
         "${CAT:-cat}" <<EOF
-Usage: $0 [--flavor nginx|freenginx] [--driver nala|source] [--app static|joomla] [OPTIONS]
+Usage: $0 [--flavor nginx|freenginx] [--driver nala|source] [--app NAME] [OPTIONS]
   --flavor FLAVOR         nginx or freenginx (default: nginx)
   --driver DRIVER         nala or source (default: nala for nginx, source for freenginx)
-  --app APP               Vhost profile: static or joomla (default: static)
-  --php-socket PATH       PHP-FPM Unix socket (auto-detected if omitted in joomla mode)
+  --app NAME              App template in apps/ (e.g. static, joomla, wordpress, drupal, moodle)
+  --php-socket PATH       PHP-FPM Unix socket (auto-detected if omitted for PHP apps)
   --version VERSION       Version number (required for source)
   --branch BRANCH         mainline or stable (default: mainline)
   --port PORT             HTTP port (default: 80)
@@ -100,8 +101,11 @@ validate_arguments() {
         fi
         case "${DRIVER}" in nala|source) ;; *) die "Unsupported driver: ${DRIVER}" ;; esac
         [ "${NGINX_FLAVOR}" = "freenginx" ] && [ "${DRIVER}" = "nala" ] && die "freenginx requires --driver source"
-        case "${NGINX_APP}" in static|joomla) ;; *) die "Unsupported app profile: ${NGINX_APP}" ;; esac
         case "${NGINX_BRANCH}" in mainline|stable) ;; *) die "Unsupported branch: ${NGINX_BRANCH}" ;; esac
+
+        case "${NGINX_APP}" in *[!a-zA-Z0-9_-]*|"") die "Invalid app name: ${NGINX_APP}" ;; esac
+        APP_TEMPLATE="${APP_DIR}/${NGINX_APP}.conf"
+        [ -r "${APP_TEMPLATE}" ] || die "Unsupported app profile: ${NGINX_APP} (missing ${APP_TEMPLATE})"
 
         if [ -n "${NGINX_VERSION}" ]; then
                 case "${NGINX_VERSION}" in *[!0-9.]*|.*|*.|*..*) die "Invalid version: ${NGINX_VERSION}" ;; esac
@@ -114,7 +118,7 @@ validate_arguments() {
                 [ -r "${SSL_KEY}" ] || die "Unreadable SSL key: ${SSL_KEY}"
         fi
 
-        if [ "${NGINX_APP}" = "joomla" ] && [ -z "${PHP_SOCKET}" ]; then
+        if [ "${NGINX_APP}" != "static" ] && [ -z "${PHP_SOCKET}" ]; then
                 for SOCK in /run/php/php*-fpm.sock; do
                         [ -S "${SOCK}" ] && PHP_SOCKET="${SOCK}"
                 done
@@ -141,7 +145,7 @@ check_environment() {
 }
 
 check_dependencies() {
-        for CMD in "${GREP:-grep}" "${AWK:-awk}" "${FIND:-find}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${LN:-ln}" "${RM:-rm}" "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${GROUPADD}" "${USERADD}" "${JOURNALCTL}" "${NPROC}"
+        for CMD in "${GREP:-grep}" "${AWK:-awk}" "${SED:-sed}" "${FIND:-find}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${LN:-ln}" "${RM:-rm}" "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${GROUPADD}" "${USERADD}" "${JOURNALCTL}" "${NPROC}"
         do
                 command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
         done
@@ -239,37 +243,10 @@ more_set_headers "Referrer-Policy: strict-origin-when-cross-origin";
 more_set_headers "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()";
 EOF
 
-        if [ "${NGINX_APP}" = "joomla" ]; then
-                "${CAT:-cat}" > "${CONFIGDIR}/snippets/app-routes.conf" <<EOF
-    index index.php index.html;
-    client_max_body_size 64M;
-
-    location / {
-        try_files \$uri \$uri/ /index.php?\$args;
-    }
-
-    location ~ \\.php\$ {
-        try_files \$uri =404;
-        fastcgi_split_path_info ^(.+\\.php)(/.+)\$;
-        fastcgi_pass unix:${PHP_SOCKET};
-        fastcgi_index index.php;
-        include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
-        fastcgi_param HTTP_EARLY_DATA \$ssl_early_data;
-        fastcgi_read_timeout 300;
-    }
-
-    location ~* /(images|cache|media|logs|tmp)/.*\\.(php|pl|py|jsp|asp|sh|cgi)\$ { return 403; }
-    location ~* (^|/)\\. { deny all; }
-    location = /configuration.php { deny all; }
-    location ~* \\.(ico|pdf|flv|jpg|jpeg|png|gif|webp|svg|js|css|swf|woff2?)\$ { expires 30d; access_log off; }
-EOF
-        else
-                "${CAT:-cat}" > "${CONFIGDIR}/snippets/app-routes.conf" <<'EOF'
-    index index.html index.htm;
-    location / { try_files $uri $uri/ =404; }
-EOF
-        fi
+        "${SED:-sed}" \
+                -e "s|__PHP_SOCKET__|${PHP_SOCKET}|g" \
+                -e "s|__WEBROOT__|${WEBROOT}|g" \
+                "${APP_TEMPLATE}" > "${CONFIGDIR}/snippets/app-routes.conf"
 
         if [ -n "${SSL_CERT}" ] && [ -n "${SSL_KEY}" ]; then
                 "${CAT:-cat}" > "${CONFIGDIR}/conf.d/default.conf" <<EOF
@@ -345,4 +322,5 @@ trap 'exit 1' HUP INT TERM
 validate_arguments "$@"; check_environment; check_dependencies; check_existing_installation
 prepare_environment; driver_acquire_software; driver_install_software; configure_software
 apply_permissions; register_services; activate_services; verify_installation
+
 
