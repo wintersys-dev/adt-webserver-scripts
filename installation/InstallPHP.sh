@@ -153,7 +153,7 @@ ensure_php_repository() {
         case "$OS_ID" in
                 debian)
                         log "Adding Ondrej Sury PHP repository for Debian ($OS_CODENAME)"
-                        "$NALA_WRAPPER" --cache-type none --machine-type webserver install -y ca-certificates apt-transport-https
+                        "$NALA_WRAPPER" install -y ca-certificates apt-transport-https
                         mkdir -p /usr/share/keyrings
                         wget -qO /usr/share/keyrings/deb.sury.org-php.gpg https://sury.org ||
                                 die "Failed to download Sury GPG key"
@@ -171,7 +171,7 @@ EOF
                 ubuntu)
                         log "Adding ppa:ondrej/php repository for Ubuntu ($OS_CODENAME)"
                         command -v add-apt-repository >/dev/null 2>&1 ||
-                                "$NALA_WRAPPER" --cache-type none --machine-type webserver install -y software-properties-common
+                                "$NALA_WRAPPER" install -y software-properties-common
                         LC_ALL=C.UTF-8 add-apt-repository -y ppa:ondrej/php </dev/null ||
                                 die "Failed to add ppa:ondrej/php"
                         ;;
@@ -201,7 +201,7 @@ install_packages() {
                 IFS="$OLD_IFS"
         fi
 
-        "$NALA_WRAPPER" --cache-type none --machine-type webserver install -y $PKGS
+        "$NALA_WRAPPER" install -y $PKGS
 
         if [ "$CLI_ONLY" -eq 0 ]; then
                 ln -sf "/usr/sbin/${PHP_PREFIX}-fpm" /usr/sbin/php-fpm
