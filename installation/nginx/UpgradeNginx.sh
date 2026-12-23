@@ -59,3 +59,43 @@ log "Testing configuration syntax against new ${NGINX_FLAVOR} ${TARGET_VERSION} 
 log "Switching ${CURRENT_LINK} -> ${NEW_RELEASE}"
 "${LN:-ln}" -sfn "${NEW_RELEASE}" "${CURRENT_LINK}"
 "${LN:-ln}" -sf "${CURRENT_LINK}/sbin/nginx" "${NGINX_BIN}"
+rollback() {
+        log "Rolling back to previous binary..."
+        if [ -n "${PREV_TARGET}" ] && [ -d "${PREV_TARGET}" ]; then
+                "${LN:-ln}" -sfn "${PREV_TARGET}" "${CURRENT_LINK}"
+                "${LN:-ln}" -sf "${CURRENT_LINK}/sbin/nginx" "${NGINX_BIN}"
+        fi
+        if [ -s "${OLD_PID_FILE}" ]; then
+                kill -HUP "${OLD_PID}" 2>/dev/null || true
+                NEW_PID="$("${CAT:-cat}" "${PID_FILE}" 2>/dev/null || true)"
+                [ -n "${NEW_PID}" ] && [ "${NEW_PID}" != "${OLD_PID}" ] && kill -TERM "${NEW_PID}" 2>/dev/null || true
+        fi
+        die "Zero-downtime upgrade failed and was rolled back."
+}
+
+log "Sending USR2 to master PID ${OLD_PID} to spawn new master"
+kill -USR2 "${OLD_PID}" || rollback
+
+COUNT=0
+while [ "${COUNT}" -lt 20 ] && { [ ! -s "${OLD_PID_FILE}" ] || [ ! -s "${PID_FILE}" ]; }; do
+        sleep 1
+        COUNT=$((COUNT + 1))
+done
+
+[ -s "${OLD_PID_FILE}" ] && [ -s "${PID_FILE}" ] || rollback
+
+NEW_PID="$("${CAT:-cat}" "${PID_FILE}")"
+[ "${NEW_PID}" != "${OLD_PID}" ] || rollback
+kill -0 "${NEW_PID}" 2>/dev/null || rollback
+
+log "New master running (PID ${NEW_PID}); sending WINCH to drain old workers (PID ${OLD_PID})"
+kill -WINCH "${OLD_PID}" || rollback
+sleep 2
+
+log "Sending QUIT to retire old master (PID ${OLD_PID})"
+kill -QUIT "${OLD_PID}" || rollback
+
+sleep 1
+"${NGINX_BIN}" -v
+"${PRINTF:-printf}" "Zero-downtime upgrade to %s %s complete (active PID: %s)\n" "${NGINX_FLAVOR}" "${TARGET_VERSION}" "${NEW_PID}"
+
