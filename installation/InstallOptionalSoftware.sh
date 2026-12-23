@@ -71,6 +71,19 @@ fi
 #InstallMySQLClient.sh
 #InstallPostgresClient.sh
 
+install_goofy_fs_script="${HOME}/installation/InstallGoofyFS.sh"
+install_geese_fs_script="${HOME}/installation/InstallGeeseFS.sh"
+
+if [ "$("${check_build_style_script}" 'DATASTOREMOUNTTOOL:goof')" = "1" ]
+then
+        "${install_goofy_fs_script}" ${BUILDOS}
+fi
+
+if [ "$("${check_build_style_script}" 'DATASTOREMOUNTTOOL:geesefs')" = "1" ]
+then
+        "${install_geese_fs_script}" ${BUILDOS}
+fi
+
 ${HOME}/installation/InstallApplicationTooling.sh
 
 
