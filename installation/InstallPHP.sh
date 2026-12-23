@@ -191,7 +191,7 @@ EOF
 install_packages() {
         log "Installing ${PHP_PREFIX} core and extensions via nala"
 
-        PKGS="${PHP_PREFIX}-cli ${PHP_PREFIX}-common ${PHP_PREFIX}-mysql ${PHP_PREFIX}-mbstring ${PHP_PREFIX}-curl ${PHP_PREFIX}-xml ${PHP_PREFIX}-zip ${PHP_PREFIX}-bcmath ${PHP_PREFIX}-opcache"
+        PKGS="${PHP_PREFIX}-cli ${PHP_PREFIX}-common ${PHP_PREFIX}-mysql ${PHP_PREFIX}-mbstring ${PHP_PREFIX}-curl ${PHP_PREFIX}-xml ${PHP_PREFIX}-zip ${PHP_PREFIX}-bcmath"
         [ "$CLI_ONLY" -eq 0 ] && PKGS="$PKGS ${PHP_PREFIX}-fpm"
 
         if [ -n "$EXTENSIONS" ]; then
