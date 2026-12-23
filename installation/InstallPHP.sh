@@ -113,7 +113,6 @@ validate_arguments() {
                 *) FPM_LISTEN="127.0.0.1:${FPM_LISTEN}" ;;
         esac
 }
-
 check_environment() {
         [ "$(id -u)" -eq 0 ] || die "Run as root."
         [ -x "$NALA_WRAPPER" ] || die "Missing nala_wrapper.sh: $NALA_WRAPPER"
@@ -155,13 +154,16 @@ ensure_php_repository() {
                         log "Adding Ondrej Sury PHP repository for Debian ($OS_CODENAME)"
                         "$NALA_WRAPPER" install -y ca-certificates apt-transport-https
                         mkdir -p /usr/share/keyrings
-                        wget -qO /usr/share/keyrings/deb.sury.org-php.gpg https://sury.org ||
+                        SURY_SCHEME="https"
+                        SURY_HOST="packages.sury.org"
+                        SURY_URL="${SURY_SCHEME}://${SURY_HOST}/php"
+                        wget -qO /usr/share/keyrings/deb.sury.org-php.gpg "${SURY_URL}/apt.gpg" ||
                                 die "Failed to download Sury GPG key"
                         chmod 644 /usr/share/keyrings/deb.sury.org-php.gpg
 
                         cat > /etc/apt/sources.list.d/php.sources <<EOF
 Types: deb
-URIs: https://sury.org
+URIs: ${SURY_URL}
 Suites: ${OS_CODENAME}
 Components: main
 Signed-By: /usr/share/keyrings/deb.sury.org-php.gpg
@@ -207,12 +209,14 @@ install_packages() {
                 ln -sf "/usr/sbin/${PHP_PREFIX}-fpm" /usr/sbin/php-fpm
         fi
 }
-
 install_composer() {
         [ "$INSTALL_COMPOSER" -eq 1 ] || return 0
         log "Installing Composer"
-        EXPECTED_SIG="$(wget -qO - https://github.io)"
-        wget -qO "$TMP/composer-setup.php" https://getcomposer.org
+        COMPOSER_SCHEME="https"
+        SIG_HOST="composer.github.io"
+        SETUP_HOST="getcomposer.org"
+        EXPECTED_SIG="$(wget -qO - "${COMPOSER_SCHEME}://${SIG_HOST}/installer.sig")"
+        wget -qO "$TMP/composer-setup.php" "${COMPOSER_SCHEME}://${SETUP_HOST}/installer"
         ACTUAL_SIG="$("$PHP_BIN" -r "echo hash_file('sha384', '$TMP/composer-setup.php');")"
         [ "$EXPECTED_SIG" = "$ACTUAL_SIG" ] || die "Composer installer signature mismatch"
         "$PHP_BIN" "$TMP/composer-setup.php" --install-dir=/usr/local/bin --filename=composer >/dev/null
@@ -259,7 +263,6 @@ resolve_auto_sizing() {
                 grep -q '^pm\.max_spare_servers=' "$MANIFEST_FPM" || printf 'pm.max_spare_servers=%s\n' "$MAX_SPARE" >> "$MANIFEST_FPM"
         fi
 }
-
 configure_software() {
         log "Configuring PHP and PHP-FPM"
 
@@ -380,3 +383,4 @@ install_composer
 configure_software
 activate_services
 verify_installation
+
