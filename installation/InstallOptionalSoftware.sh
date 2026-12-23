@@ -68,7 +68,7 @@ then
 	${HOME}/installation/InstallAuthenticator.sh
 fi
 
-${HOME}/installation/InstallDatabaseClient.sh
+#${HOME}/installation/InstallDatabaseClient.sh
 ${HOME}/installation/InstallApplicationTooling.sh
 ${HOME}/installation/InstallDatastoreMountTools.sh
 
