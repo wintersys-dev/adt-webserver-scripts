@@ -1,5 +1,5 @@
 #!/bin/sh
-#: Name:        InstallCoreSoftware.sh
+#: Name:        InstallOptionalSoftware.sh
 #: Purpose:     This will install all software on the database. If you add new software that
 #: Author:      Peter Winter
 #: Date:        16/12/2026
@@ -44,15 +44,42 @@ check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 nala_wrapper="${HOME}/installation/nala_wrapper.sh"
 
 
-if [ "$("${check_build_style_script}" '^FAIL2BAN:active')" = "1" ]
+#InstallApplicationTooling.sh
+#InstallDrush.sh
+#InstallFuse3.sh
+#InstallGeeseFS.sh
+#InstallGoofyFS.sh
+
+#InstallWPCLI.sh
+
+if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
+then
+	${HOME}/installation/InstallPHPBase.sh
+	${HOME}/installation/InstallApplicationLanguage.sh
+	${HOME}/installation/InstallApplicationLanguageLibraries.sh
+	${HOME}/installation/InstallComposer.sh
+fi
+
+if [ "$("${check_build_style_script}" 'APACHE:')" = "1" ] || [ "$("${check_build_style_script}" 'NGINX:')" = "1" ] || [ "$("${check_build_style_script}" 'LIGHTTPD:')" = "1" ]
+then
+	${HOME}/installation/InstallWebserver.sh
+else
+:
+#InstallReverseProxy.sh
+else
+:
+#InstallAuthenticator.sh
+fi
+
+#InstallMariaDBClient.sh
+#InstallMySQLClient.sh
+#InstallPostgresClient.sh
+
+
+if [ "$("${check_build_style_script}" 'FAIL2BAN:active')" = "1" ]
 then
   ${HOME}/installation/InstallFail2Ban.sh
 fi
-
-#if [ "$("${check_build_style_script}" '^FIREWALL:iptables')" = "1" ]
-#then
-#  ${HOME}/installation/InstallIPTables.sh
-#fi
 
 if [ "$("${check_build_style_script}" 'EMAILUTIL:sendemail')" = "1" ]
 then
