@@ -1,0 +1,30 @@
+# PHP Version & Extensions
+PHP_VERSION=8.5
+PHP_EXTENSIONS=gd,intl,redis,imagick
+
+# Listener: Unix socket (/run/php/php-fpm.sock) OR TCP host:port (127.0.0.1:9000)
+PHP_LISTEN=/run/php/php-fpm.sock
+
+# Runtime Pool User/Group & Tooling
+PHP_USER=www-data
+PHP_GROUP=www-data
+PHP_INSTALL_COMPOSER=1
+PHP_WORKER_MB=64
+
+# php.ini overrides
+ini.memory_limit=256M
+ini.upload_max_filesize=64M
+ini.post_max_size=64M
+ini.max_execution_time=60
+ini.max_input_vars=3000
+ini.date.timezone=Europe/London
+ini.expose_php=Off
+ini.opcache.memory_consumption=auto
+ini.opcache.max_accelerated_files=20000
+
+# php-fpm pool overrides ("auto" calculates safe worker counts from /proc/meminfo)
+fpm.pm=dynamic
+fpm.pm.max_children=auto
+fpm.pm.max_requests=500
+# Uncomment when PHP_LISTEN uses a TCP port:
+# fpm.listen.allowed_clients=127.0.0.1
