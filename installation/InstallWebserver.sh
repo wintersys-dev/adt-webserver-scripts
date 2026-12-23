@@ -75,6 +75,7 @@ fi
 "${HOME}/installation/nginx/InstallNginx.sh" \
         --flavor nginx \
         --driver nala \
+        --webroot /var/www/html/joomla \
         --app joomla \
         --server-name "${SERVER_NAMES}" \
         --ssl-cert "${CERT_FILE}" \
