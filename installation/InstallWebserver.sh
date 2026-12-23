@@ -3,29 +3,32 @@ set -eu
 
 if [ -r /home/homedir.dat ]
 then
-	HOME="$(cat /home/homedir.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+        HOME="$(cat /home/homedir.dat)"
+        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
-	if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
+        if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
+        then
+                "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+                exit 0
+        fi
 fi
 
 get_from_datastore_script="${HOME}/services/datastore/operations/GetFromDatastore.sh"
 send_email_script="${HOME}/services/email/SendEmail.sh"
+install_webserver_script="${HOME}/runtime/installedsoftware/InstallWebserver.sh"
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 
 WEBSITE_URL="$("${extract_config_value_script}" 'WEBSITEURL')"
 SSL_GENERATION_SERVICE="$("${extract_config_value_script}" 'SSLGENERATIONSERVICE')"
+DNS_CHOICE="$("${extract_config_value_script}" 'DNSCHOICE')"
 
 service_token=""
 if [ "${SSL_GENERATION_SERVICE}" = "LETSENCRYPT" ]
 then
-	service_token="lets"
+        service_token="lets"
 elif [ "${SSL_GENERATION_SERVICE}" = "ZEROSSL" ]
 then
-	service_token="zero"
+        service_token="zero"
 fi
 
 ssl_bucket="$(${ECHO} "${WEBSITE_URL}" | ${SED} 's/\./-/g')"
@@ -42,17 +45,17 @@ KEY_FILE="${SSL_DIR}/privkey.pem"
 count=0
 while [ "${count}" -lt 5 ] && { [ ! -s "${CERT_FILE}" ] || [ ! -s "${KEY_FILE}" ]; }
 do
-	"${get_from_datastore_script}" "ssl" "fullchain.pem" "${SSL_DIR}" || true
-	"${get_from_datastore_script}" "ssl" "privkey.pem" "${SSL_DIR}" || true
-	count="$((count + 1))"
-	[ -s "${CERT_FILE}" ] && [ -s "${KEY_FILE}" ] && break
-	sleep 2
+        "${get_from_datastore_script}" "ssl" "fullchain.pem" "${SSL_DIR}" || true
+        "${get_from_datastore_script}" "ssl" "privkey.pem" "${SSL_DIR}" || true
+        count="$((count + 1))"
+        [ -s "${CERT_FILE}" ] && [ -s "${KEY_FILE}" ] && break
+        sleep 2
 done
 
 if [ ! -s "${CERT_FILE}" ] || [ ! -s "${KEY_FILE}" ]
 then
-	"${send_email_script}" "SSL CERTIFICATES NOT SUCCESSFULLY INSTALLED" "The ssl certificates for a webserver have not been successfully installed" "ERROR"
-	exit 1
+        "${send_email_script}" "SSL CERTIFICATES NOT SUCCESSFULLY INSTALLED" "The ssl certificates for a webserver have not been successfully installed" "ERROR"
+        exit 1
 fi
 
 "${CHOWN}" -R www-data:www-data "${HOME}/ssl"
@@ -64,16 +67,18 @@ fi
 APEX_DOMAIN="$(${ECHO} "${WEBSITE_URL}" | ${SED} 's/^www\.//')"
 if [ "${WEBSITE_URL}" != "${APEX_DOMAIN}" ]
 then
-	SERVER_NAMES="${WEBSITE_URL} ${APEX_DOMAIN}"
+        SERVER_NAMES="${WEBSITE_URL} ${APEX_DOMAIN}"
 else
-	SERVER_NAMES="${WEBSITE_URL}"
+        SERVER_NAMES="${WEBSITE_URL}"
 fi
 
 "${HOME}/installation/nginx/InstallNginx.sh" \
-	--flavor nginx \
-	--driver nala \
-	--app joomla \
-	--server-name "${SERVER_NAMES}" \
-	--ssl-cert "${CERT_FILE}" \
-	--ssl-key "${KEY_FILE}"
+        --flavor nginx \
+        --driver nala \
+        --app joomla \
+        --server-name "${SERVER_NAMES}" \
+        --ssl-cert "${CERT_FILE}" \
+        --ssl-key "${KEY_FILE}"
+
+"${TOUCH}" "${install_webserver_script}"
 
