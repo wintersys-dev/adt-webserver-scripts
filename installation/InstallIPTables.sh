@@ -32,88 +32,14 @@ then
 	exit 0
 fi
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
-nala_wrapper_script="${HOME}/installation/nala_wrapper.sh"
-aptitude_wrapper_script="${HOME}/installation/aptitude_wrapper.sh"
-send_email_script="${HOME}/services/email/SendEmail.sh"
-install_ip_tables_script="${HOME}/runtime/installedsoftware/InstallIPTables.sh"
+# 1. Pre-seed debconf answers BEFORE installing iptables-persistent (v4 AND v6)
+"${ECHO:-/bin/echo}" "iptables-persistent iptables-persistent/autosave_v4 boolean true" | "${DEBCONF_SET_SELECTIONS:-/usr/bin/debconf-set-selections}"
+"${ECHO:-/bin/echo}" "iptables-persistent iptables-persistent/autosave_v6 boolean true" | "${DEBCONF_SET_SELECTIONS:-/usr/bin/debconf-set-selections}"
 
-if [ "${1}" != "" ]
+# 2. Safely purge ufw only if currently installed
+if "${DPKG:-/usr/bin/dpkg}" -s ufw >/dev/null 2>&1
 then
-	buildos="${1}"
+	DEBIAN_FRONTEND=noninteractive "${APT_GET:-/usr/bin/apt-get}" purge -y ufw </dev/null
 fi
 
-if [ "${buildos}" = "" ]
-then
-	BUILDOS="$("${extract_config_value_script}" 'BUILDOS')"
-else
-	BUILDOS="${buildos}"
-fi
-
-manager=""
-options=""
-tail_options=""
-if [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "apt" ]
-then
-	manager="${APT}"
-	options="-o DPkg::Lock::Timeout=-1 -o Dpkg::Use-Pty=0 -qq -y"
-elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "apt-get" ]
-then
-	manager="${APT_GET}"
-	options="-o DPkg::Lock::Timeout=-1 -o Dpkg::Use-Pty=0 -qq -y"
-elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "nala" ]
-then
-	manager="${nala_wrapper_script}"
-	tail_options="-y"
-elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "aptitude" ]
-then
-	manager="${aptitude_wrapper_script}"
-	options="-y -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confold'"
-fi
-
-export DEBIAN_FRONTEND=noninteractive
-install_command="${manager} ${options} install "
-
-count="0"
-while [ "$(${DPKG} -l | ${GREP} -E "iptables-persistent|netfilter-persistent" | ${WC} -l)" != "2" ] && [ "${count}" -lt "5" ]
-do
-	if [ "${manager}" != "" ]
-	then
-		if [ "${BUILDOS}" = "ubuntu" ]
-		then
-			if [ -f /usr/sbin/ufw ]
-			then
-				"${UFW}" disable
-			fi
-
-			eval ${install_command} iptables ${tail_options}
-			"${ECHO}" iptables-persistent iptables-persistent/autosave_v4 boolean true | "${SUDO}" debconf-set-selections
-			"${ECHO}" iptables-persistent iptables-persistent/autosave_v4 boolean true | "${SUDO}" debconf-set-selections
-			eval ${install_command} netfilter-persistent ${tail_options}
-			eval ${install_command} iptables-persistent ${tail_options}
-		fi
-
-		if [ "${BUILDOS}" = "debian" ]
-		then
-			if [ -f /usr/sbin/ufw ]
-			then
-				"${UFW}" disable
-			fi
-
-			eval ${install_command} iptables ${tail_options}
-			"${ECHO}" iptables-persistent iptables-persistent/autosave_v4 boolean true | "${SUDO}" debconf-set-selections
-			"${ECHO}" iptables-persistent iptables-persistent/autosave_v4 boolean true | "${SUDO}" debconf-set-selections
-			eval ${install_command} netfilter-persistent ${tail_options}
-			eval ${install_command} iptables-persistent ${tail_options}
-		fi
-	fi
-	count="$((count + 1))"
-done
-
-if [ ! -x /usr/sbin/iptables ] && [ "${count}" = "5" ]
-then
-	"${send_email_script}" "INSTALLATION ERROR IPTABLES" "I believe that iptables hasn't installed correctly, please investigate" "ERROR"
-else
-	"${TOUCH}" "${install_ip_tables_script}"
-fi
+DEBIAN_FRONTEND=noninteractive "${NALA:-/usr/bin/nala}" install -y iptables ipset netfilter-persistent iptables-persistent </dev/null
