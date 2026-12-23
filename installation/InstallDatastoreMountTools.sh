@@ -1,12 +1,12 @@
 #!/bin/sh
-#: Name:        InstallDatastoreTools.sh
+#: Name:        InstallDatastoreMountTools.sh
 #: Purpose:     This script installs the CLI database client for our database. This
 #: Author:      Peter Winter
 #: Date:        16/12/2026
 #: Version:     1.0
 #:
-#: Usage:       InstallDatastoreTools.sh [options]
-#:              InstallDatastoreTools.sh [-h|--help]
+#: Usage:       InstallDatastoreMountTools.sh [options]
+#:              InstallDatastoreMountTools.sh [-h|--help]
 ###################################################################################
 # License Agreement:
 # This file is part of The Wintersys Agile Deployment Toolkit.
