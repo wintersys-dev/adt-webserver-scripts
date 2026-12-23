@@ -50,7 +50,7 @@ then
 	then
 		#${HOME}/installation/InstallPHPBase.sh
 		#${HOME}/installation/InstallApplicationLanguage.sh
-		${HOME}/installation/InstallPHP.sh
+		${HOME}/installation/InstallPHP.sh --manifest ${HOME}/installation/manifests/ --version 8.5  --extensions gd,intl,redis,imagick
 		${HOME}/installation/InstallApplicationLanguageLibraries.sh
 		${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh
 	fi
