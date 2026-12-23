@@ -204,7 +204,7 @@ install_packages() {
                 IFS="$OLD_IFS"
         fi
 
-        "$NALA_WRAPPER" install -y $PKGS
+        "$NALA_WRAPPER" install --no-install-recommends -y $PKGS
 
         if [ "$CLI_ONLY" -eq 0 ]; then
                 ln -sf "/usr/sbin/${PHP_PREFIX}-fpm" /usr/sbin/php-fpm
