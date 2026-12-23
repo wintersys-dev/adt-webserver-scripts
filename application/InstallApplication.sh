@@ -42,7 +42,7 @@ fi
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 extract_config_values_script="${HOME}/utilities/config/ExtractConfigValues.sh"
 #install_application_language_libraries_script="${HOME}/installation/InstallApplicationLanguageLibraries.sh"
-configure_application_language_settings_script="${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh"
+#configure_application_language_settings_script="${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh"
 run_service_command_script="${HOME}/utilities/processing/RunServiceCommand.sh"
 #install_application_tooling_script="${HOME}/installation/InstallApplicationTooling.sh"
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
