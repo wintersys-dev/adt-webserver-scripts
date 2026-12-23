@@ -9,8 +9,7 @@ fail2ban
 fuse3 
 gawk 
 golang-go 
-ipcalc 
-ipset
+ipcalc
 lynx 
 s3cmd 
 python3-dateutil
