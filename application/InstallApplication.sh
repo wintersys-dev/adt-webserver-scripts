@@ -41,10 +41,10 @@ fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 extract_config_values_script="${HOME}/utilities/config/ExtractConfigValues.sh"
-install_application_language_libraries_script="${HOME}/installation/InstallApplicationLanguageLibraries.sh"
+#install_application_language_libraries_script="${HOME}/installation/InstallApplicationLanguageLibraries.sh"
 configure_application_language_settings_script="${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh"
 run_service_command_script="${HOME}/utilities/processing/RunServiceCommand.sh"
-install_application_tooling_script="${HOME}/installation/InstallApplicationTooling.sh"
+#install_application_tooling_script="${HOME}/installation/InstallApplicationTooling.sh"
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 install_virgin_application_script="${HOME}/application/installation/InstallVirginApplication.sh"
 clone_repository_script="${HOME}/services/git/CloneRepository.sh"
@@ -116,12 +116,12 @@ fi
 if [ "${archive_id}" = "" ]
 then
 	# First make sure that the php modules required for the current application are installed to satisfy any checks that are issued during installation
-	"${install_application_language_libraries_script}" ${BUILDOS}
-	"${configure_application_language_settings_script}"
+	#"${install_application_language_libraries_script}" ${BUILDOS}
+	#"${configure_application_language_settings_script}"
 	"${run_service_command_script}" php${PHP_VERSION}-fpm restart 2>/dev/null
 fi
 
-"${install_application_tooling_script}" "${BUILDOS}" "pre"
+#"${install_application_tooling_script}" "${BUILDOS}" "pre"
 
 cd /var/www/html
 
