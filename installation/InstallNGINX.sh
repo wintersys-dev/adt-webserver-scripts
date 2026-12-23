@@ -13,12 +13,13 @@ then
 
 fi
 
-${HOME}/installation/InstallNginx.sh --flavor nginx --version 1.31.7 --app joomla
+${HOME}/installation/InstallNginx.sh --flavor nginx --driver nala --app joomla --server-name "www.the-galley.uk" --ssl-cert /path/to/fullchain.pem --ssl-key /path/to/privkey.pem
+#${HOME}/installation/InstallNginx.sh --flavor nginx --version 1.31.7 --app joomla
 #./InstallNginx.sh --flavor nginx --driver nala --app wordpress
 #./InstallNginx.sh --flavor nginx --driver nala --app drupal
 #./InstallNginx.sh --flavor freenginx --version 1.31.7 --app moodle
 
-${HOME}/installation/InstallNginx.sh --flavor nginx --driver nala --branch mainline
+#${HOME}/installation/InstallNginx.sh --flavor nginx --driver nala --branch mainline
 
 # 2. Compile freenginx 1.31.7 with Brotli, Headers-More, TLS 1.3 & HTTP/3 QUIC
 ##./InstallNginx.sh --flavor freenginx --version 1.31.7 \
