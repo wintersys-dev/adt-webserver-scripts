@@ -30,7 +30,7 @@ JOURNALCTL="${JOURNALCTL:-$(command -v journalctl 2>/dev/null || "${PRINTF:-prin
 NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
 
 NGINX_FLAVOR="nginx"
-DRIVER=""
+DRIVER="nala"
 NGINX_VERSION=""
 NGINX_BRANCH="mainline"
 NGINX_PORT="80"
@@ -41,6 +41,8 @@ PHP_SOCKET=""
 SSL_CERT=""
 SSL_KEY=""
 SERVER_NAME="_"
+
+
 
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/nginx/drivers}"
 APP_DIR="${APP_DIR:-${HOME}/installation/nginx/apps}"
