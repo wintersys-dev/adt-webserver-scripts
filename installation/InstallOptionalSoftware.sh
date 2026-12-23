@@ -45,6 +45,7 @@ nala_wrapper="${HOME}/installation/nala_wrapper.sh"
 
 if [ "`/usr/bin/hostname | /bin/grep "^ws-"`" != "" ]
 then
+	${HOME}/application/InstallApplication.sh &
 	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 	then
 		${HOME}/installation/InstallPHPBase.sh
