@@ -43,9 +43,7 @@ fi
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 nala_wrapper="${HOME}/installation/nala_wrapper.sh"
 
-if [ "$("${check_build_style_script}" 'APACHE:')" = "1" ] || [ "$("${check_build_style_script}" 'NGINX:')" = "1" ] || [ "$("${check_build_style_script}" 'LIGHTTPD:')" = "1" ]
-then
-if [ "`/usr/bin/hostname | /bin/grep "\-wp-"`" != "" ]
+if [ "`/usr/bin/hostname | /bin/grep "^wp-"`" != "" ]
 then
 	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 	then
@@ -55,7 +53,7 @@ then
 		${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh
 	fi
 	${HOME}/installation/InstallWebserver.sh
-elif [ "`/usr/bin/hostname | /bin/grep "\-rp-"`" != "" ]
+elif [ "`/usr/bin/hostname | /bin/grep "^rp-"`" != "" ]
 then
 	${HOME}/installation/InstallReverseProxy.sh
 elif [ "`/usr/bin/hostname | /bin/grep "\-auth-"`" != "" ]
