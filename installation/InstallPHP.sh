@@ -211,16 +211,6 @@ install_packages() {
         fi
 }
 
-install_composer() {
-        [ "$INSTALL_COMPOSER" -eq 1 ] || return 0
-        log "Installing Composer"
-        EXPECTED_SIG="$(wget -qO - https://github.io)"
-        wget -qO "$TMP/composer-setup.php" https://getcomposer.org
-        ACTUAL_SIG="$("$PHP_BIN" -r "echo hash_file('sha384', '$TMP/composer-setup.php');")"
-        [ "$EXPECTED_SIG" = "$ACTUAL_SIG" ] || die "Composer installer signature mismatch"
-        "$PHP_BIN" "$TMP/composer-setup.php" --install-dir=/usr/local/bin --filename=composer >/dev/null
-}
-
 resolve_auto_sizing() {
         MANIFEST_INI="$1"
         MANIFEST_FPM="$2"
@@ -379,7 +369,6 @@ check_environment
 prepare_environment
 ensure_php_repository
 install_packages
-#install_composer
 configure_software
 activate_services
 verify_installation
