@@ -52,6 +52,7 @@ then
 		${HOME}/installation/InstallPHPBase.sh
 		${HOME}/installation/InstallApplicationLanguage.sh
 		${HOME}/installation/InstallApplicationLanguageLibraries.sh
+		${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh
 	fi
 	${HOME}/installation/InstallWebserver.sh
 elif [ "`/usr/bin/hostname | /bin/grep "\-rp-"`" != "" ]
@@ -64,6 +65,7 @@ then
 		${HOME}/installation/InstallPHPBase.sh
 		${HOME}/installation/InstallApplicationLanguage.sh
 		${HOME}/installation/InstallApplicationLanguageLibraries.sh
+		${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh
 	fi
 	${HOME}/installation/InstallAuthenticator.sh
 fi
