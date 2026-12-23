@@ -231,27 +231,27 @@ fi
 
 cd ${HOME}
 
-"${ECHO}" "${0} Installing the bespoke application"
+#"${ECHO}" "${0} Installing the bespoke application"
 
-"${install_application_script}"
+#"${install_application_script}"
 
 #If the application failed to install, give it another go
-if [ ! -f ${HOME}/runtime/BESPOKE_APPLICATION_INSTALLED ]
-then
-	"${install_application_script}"
-fi
+#if [ ! -f ${HOME}/runtime/BESPOKE_APPLICATION_INSTALLED ]
+#then
+#	"${install_application_script}"
+#fi
 
-if [ ! -f ${HOME}/runtime/BESPOKE_APPLICATION_INSTALLED ]
-then
-	if [ "$("${check_config_value_script}" BUILDARCHIVECHOICE:virgin)" = "1" ]
-	then
-		"${send_email_script}"  "I BELIEVE STRONGLY AN APPLICATION FAILED TO INSTALL" "As this is an an installation of a virgin ${APPLICATION} application please check APPLICATION_INTEGRITY_DIRECTORIES APPLICATION_INTEGRITY_FILES is correct in the descriptor.dat file for the version of ${APPLICATION} you are trying to install"
-	else
-		"${send_email_script}" "I BELIEVE STRONGLY AN APPLICATION FAILED TO INSTALL" "The application sourcecode from the datastore: ${BUILD_ARCHIVE_CHOICE} has been not been installed or is not online for some reason" "ERROR"
-	fi
-
-	exit
-fi
+#if [ ! -f ${HOME}/runtime/BESPOKE_APPLICATION_INSTALLED ]
+#then
+#	if [ "$("${check_config_value_script}" BUILDARCHIVECHOICE:virgin)" = "1" ]
+#	then
+#		"${send_email_script}"  "I BELIEVE STRONGLY AN APPLICATION FAILED TO INSTALL" "As this is an an installation of a virgin ${APPLICATION} application please check APPLICATION_INTEGRITY_DIRECTORIES APPLICATION_INTEGRITY_FILES is correct in the descriptor.dat file for the version of ${APPLICATION} you are trying to install"
+#	else
+#		"${send_email_script}" "I BELIEVE STRONGLY AN APPLICATION FAILED TO INSTALL" "The application sourcecode from the datastore: ${BUILD_ARCHIVE_CHOICE} has been not been installed or is not online for some reason" "ERROR"
+#	fi
+#
+#	exit
+#fi
 
 "${ECHO}" "${0} Storing database engine type"
 webroot_database_engine="$(${CAT} /var/www/html/dbe.dat)"
