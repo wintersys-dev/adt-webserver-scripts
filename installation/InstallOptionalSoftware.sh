@@ -60,11 +60,9 @@ if [ "$("${check_build_style_script}" 'APACHE:')" = "1" ] || [ "$("${check_build
 then
 	${HOME}/installation/InstallWebserver.sh
 else
-:
-#InstallReverseProxy.sh
+	${HOME}/installation/InstallReverseProxy.sh
 else
-:
-#InstallAuthenticator.sh
+	${HOME}/installation/InstallAuthenticator.sh
 fi
 
 ${HOME}/installation/InstallDatabaseClient.sh
