@@ -14,25 +14,25 @@
 Supported `--app` values: `static`, `joomla`, `wordpress`, `drupal`, `drupal-cms`, `moodle`
 
 ### Install NGINX Mainline via Nala (APT)
-./nginx/InstallNginx.sh --flavor nginx --driver nala --branch mainline \
+./nginx/InstallNginx.sh --flavour nginx --driver nala --branch mainline \
   --app joomla --webroot /var/www/html/joomla \
   --server-name "https://example.com example.com" \
   --ssl-cert /path/to/fullchain.pem --ssl-key /path/to/privkey.pem
 
 ### Compile NGINX from Source (with Brotli, Headers-More, HTTP/3)
-./nginx/InstallNginx.sh --flavor nginx --driver source --version 1.31.11 \
+./nginx/InstallNginx.sh --flavour nginx --driver source --version 1.31.11 \
   --app joomla --webroot /var/www/html/joomla \
   --server-name "https://example.com example.com" \
   --ssl-cert /path/to/fullchain.pem --ssl-key /path/to/privkey.pem
 
 ### Compile freenginx from Source (requires explicit `--driver source`)
-./nginx/InstallNginx.sh --flavor freenginx --driver source --version 1.31.7 \
+./nginx/InstallNginx.sh --flavour freenginx --driver source --version 1.31.7 \
   --app joomla --webroot /var/www/html/joomla \
   --server-name "https://example.com example.com" \
   --ssl-cert /path/to/fullchain.pem --ssl-key /path/to/privkey.pem
 
 ### Zero-Downtime Binary Upgrade (Source Builds)
-./nginx/UpgradeNginx.sh --flavor freenginx --version 1.31.8
+./nginx/UpgradeNginx.sh --flavour freenginx --version 1.31.8
 
 ---
 
