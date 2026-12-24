@@ -77,8 +77,12 @@ driver_install_software() {
 	else
 		set -- "$@" "nginx"
 	fi
-	"${NALA_WRAPPER}" "$@"
+	"${NALA_WRAPPER}" "$@" || die "Failed to install nginx"
+
+	# Install headers-more filter if compatible with the active nginx repository
+	"${NALA_WRAPPER}" install -y libnginx-mod-http-headers-more-filter >/dev/null 2>&1 || true
 }
+
 
 driver_configure_backend() { :; }
 driver_register_services() { :; }
