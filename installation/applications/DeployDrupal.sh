@@ -22,7 +22,7 @@ if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
         exit 0
 fi
 
-DRUPAL_FLAVOR="drupal"
+DRUPAL_FLAVOUR="drupal"
 DRUPAL_VERSION=""
 PROJECT_DIR="/var/www/drupal-project"
 WEBROOT="/var/www/html/drupal"
@@ -46,7 +46,7 @@ cleanup() { [ -n "${TMP:-}" ] && [ -d "${TMP}" ] && "${RM:-rm}" -rf "${TMP}"; }
 
 while [ "$#" -gt 0 ]; do
         case "$1" in
-                --flavor)         DRUPAL_FLAVOR="$2"; shift 2 ;;
+                --flavour)         DRUPAL_FLAVOUR="$2"; shift 2 ;;
                 --version)        DRUPAL_VERSION="$2"; shift 2 ;;
                 --project-dir)    PROJECT_DIR="$2"; shift 2 ;;
                 --webroot)        WEBROOT="$2"; shift 2 ;;
@@ -63,7 +63,7 @@ while [ "$#" -gt 0 ]; do
                 --db-pass)        DB_PASS="$2"; shift 2 ;;
                 --db-ssl-ca)      DB_SSL_CA="$2"; shift 2 ;;
                 -h|--help)
-                        echo "Usage: $0 [--flavor drupal|drupal-cms] --db-name DB --db-user USER --db-pass PASS --admin-password PASS --admin-email EMAIL [OPTIONS]"
+                        echo "Usage: $0 [--flavoUr drupal|drupal-cms] --db-name DB --db-user USER --db-pass PASS --admin-password PASS --admin-email EMAIL [OPTIONS]"
                         exit 0 ;;
                 *) die "Unknown argument: $1" ;;
         esac
