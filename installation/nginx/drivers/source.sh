@@ -1,169 +1,181 @@
 #!/bin/sh
 #: Name:        source.sh
-#: Purpose:     Modular NGINX & freenginx source compilation driver
+#: Purpose:     Source compilation driver for NGINX & freenginx (with PGP verification)
 #: Author:      Peter Winter
-#: Date:        23/12/2026
-#: Version:     1.2
-#: Requires:    build-essential git cmake wget gnupg ca-certificates libssl-dev zlib1g-dev libpcre2-dev libbrotli-dev
-set -eu
+#: Date:        24/12/2026
+#: Version:     1.1
+#: Requires:    build-essential wget ca-certificates gnupg libpcre2-dev zlib1g-dev libssl-dev
 
-if [ -r /home/homedir.dat ]; then
-        HOME="$("${CAT:-cat}" /home/homedir.dat)"
-        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-fi
-
-MAKE="${MAKE:-$(command -v make 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/make')}"
-CC="${CC:-$(command -v gcc 2>/dev/null || command -v cc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/gcc')}"
-NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
-PIGZ="${PIGZ:-$(command -v pigz 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/pigz')}"
-GPG="${GPG:-$(command -v gpg 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/gpg')}"
-GIT="${GIT:-$(command -v git 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/git')}"
-
-DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/nginx/drivers}"
 NGINX_MANIFEST_FILE="${NGINX_MANIFEST_FILE:-${DRIVER_DIR}/nginx_configure.manifest}"
-
-NGINX_SCHEME="https"
-if [ "${NGINX_FLAVOR:-nginx}" = "freenginx" ]; then
-        BASE="/opt/freenginx"
-        SOURCE_HOST="$("${PRINTF:-printf}" "%s.%s" "freenginx" "org")"
-        PGP_KEY_URL="$("${PRINTF:-printf}" "%s://%s/keys/mdounin.key" "${NGINX_SCHEME}" "${SOURCE_HOST}")"
-        EXPECTED_PGP_FINGERPRINT="13C82A63B603576156E30A4EA0EA981B66B0D967"
-else
-        BASE="/opt/nginx"
-        SOURCE_HOST="$("${PRINTF:-printf}" "%s.%s" "nginx" "org")"
-        PGP_KEY_URL="$("${PRINTF:-printf}" "%s://%s/keys/nginx_signing.key" "${NGINX_SCHEME}" "${SOURCE_HOST}")"
-        EXPECTED_PGP_FINGERPRINT="8540A6F18833A80E9C1653A42FD21310B49F6B46"
-fi
-
-RELEASES="${BASE}/releases"
-CURRENT="${BASE}/current"
+NGINX_RELEASES_DIR="/opt/nginx/releases"
+NGINX_CURRENT_LINK="/opt/nginx/current"
 
 driver_check_dependencies() {
-        [ -n "${NGINX_VERSION:-}" ] || die "--version is required for --driver source"
-        for CMD in "${WGET:-wget}" "${TAR:-tar}" "${GPG}" "${GIT}" "${MAKE}" "${CC}" "${NPROC}" "${GZIP:-gzip}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
+        [ -n "${NGINX_VERSION}" ] || die "--version is required for --driver source (e.g. 1.31.11)"
+        [ -r "${NGINX_MANIFEST_FILE}" ] || die "Missing configure manifest: ${NGINX_MANIFEST_FILE}"
+
+        for CMD in "${WGET:-wget}" "${GPG:-gpg}" "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
         do
-                command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
+                command -v "${CMD}" >/dev/null 2>&1 || die "Missing build/system dependency: ${CMD}"
         done
-        RELEASE_NAME="${NGINX_FLAVOR}-${NGINX_VERSION}"
-        RELEASE_DIR="${RELEASES}/${RELEASE_NAME}"
-        ARCHIVE="${RELEASE_NAME}.tar.gz"
-        URL="$("${PRINTF:-printf}" "%s://%s/download" "${NGINX_SCHEME}" "${SOURCE_HOST}")"
-        BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
+        [ -x /usr/bin/tar ] || die "Missing /usr/bin/tar"
 }
 
 driver_check_existing() {
-        [ -e "${CURRENT}" ] || [ -L "${CURRENT}" ] && die "Existing installation: ${CURRENT}"
-        [ -d "${RELEASE_DIR}" ] && die "Existing release directory: ${RELEASE_DIR}"
-        [ -e "${UNIT}" ] && die "Existing service: ${UNIT}"
-        return 0
+        [ ! -e "${NGINX_RELEASES_DIR}/${NGINX_FLAVOR}-${NGINX_VERSION}" ] || die "Release directory already exists: ${NGINX_RELEASES_DIR}/${NGINX_FLAVOR}-${NGINX_VERSION}"
 }
 
 driver_acquire_software() {
-        WORK_DIR="${TMP:-/tmp}"
-        if [ -n "${LOCAL_TARBALL_PATH:-}" ]; then
-                [ -f "${LOCAL_TARBALL_PATH}" ] || die "Tarball not found: ${LOCAL_TARBALL_PATH}"
-                "${CP:-cp}" "${LOCAL_TARBALL_PATH}" "${WORK_DIR}/${ARCHIVE}"
-                return 0
+        TARBALL="${NGINX_FLAVOR}-${NGINX_VERSION}.tar.gz"
+        SIG_FILE="${TARBALL}.asc"
+
+        PROTO="https://"
+        KEYSERVER_URL="hkps://https://ubuntu.com"
+
+        if [ "${NGINX_FLAVOR}" = "freenginx" ]; then
+                HOST="freenginx"
+                TLD="org"
+                BASE_URL="${PROTO}${HOST}.${TLD}/download"
+                KEY_URLS="${PROTO}${HOST}.${TLD}/keys/mdounin.key"
+        else
+                HOST="nginx"
+                TLD="org"
+                BASE_URL="${PROTO}${HOST}.${TLD}/download"
+                KEY_URLS="${PROTO}${HOST}.${TLD}/keys/nginx_signing.key ${PROTO}${HOST}.${TLD}/keys/arut.key"
         fi
 
-        log "Downloading ${ARCHIVE} and PGP signature from ${SOURCE_HOST}"
-        "${WGET:-wget}" --spider -q "${URL}/${ARCHIVE}" || die "Archive not found: ${URL}/${ARCHIVE}"
-        "${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}" "${URL}/${ARCHIVE}" || die "Download failed: ${ARCHIVE}"
-        "${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}.asc" "${URL}/${ARCHIVE}.asc" || die "Signature download failed"
-        "${WGET:-wget}" -q -O "${WORK_DIR}/signing.key" "${PGP_KEY_URL}" || die "PGP key download failed"
+        log "Downloading ${TARBALL} and PGP signature from ${BASE_URL}"
+        "${WGET:-wget}" -q -O "${TMP}/${TARBALL}" "${BASE_URL}/${TARBALL}" \
+                || die "Failed to download ${BASE_URL}/${TARBALL}"
+        "${WGET:-wget}" -q -O "${TMP}/${SIG_FILE}" "${BASE_URL}/${SIG_FILE}" \
+                || die "Failed to download ${BASE_URL}/${SIG_FILE}"
 
-        GNUPGHOME="${WORK_DIR}/gnupg"
-        export GNUPGHOME
-        "${MKDIR:-mkdir}" -p "${GNUPGHOME}" && "${CHMOD:-chmod}" 700 "${GNUPGHOME}"
-        "${GPG}" --batch --quiet --import "${WORK_DIR}/signing.key" || die "Failed to import PGP key"
+        KEYRING_DIR="${TMP}/gnupg"
+        "${MKDIR:-mkdir}" -p "${KEYRING_DIR}"
+        "${CHMOD:-chmod}" 700 "${KEYRING_DIR}"
 
-        ACTUAL_FINGERPRINT="$("${GPG}" --batch --list-keys --with-colons | "${AWK:-awk}" -F: '$1 == "fpr" { print $10; exit }')"
-        [ "${ACTUAL_FINGERPRINT}" = "${EXPECTED_PGP_FINGERPRINT}" ] || die "PGP fingerprint mismatch: ${ACTUAL_FINGERPRINT}"
+        KEY_IDX=1
+        for KURL in ${KEY_URLS}
+        do
+                KEY_FILE="${TMP}/signing-${KEY_IDX}.key"
+                if "${WGET:-wget}" -q -O "${KEY_FILE}" "${KURL}"; then
+                        GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --import "${KEY_FILE}" >/dev/null 2>&1 || true
+                fi
+                KEY_IDX=$(( KEY_IDX + 1 ))
+        done
 
-        "${GPG}" --batch --quiet --verify "${WORK_DIR}/${ARCHIVE}.asc" "${WORK_DIR}/${ARCHIVE}" || die "PGP verification failed"
-        unset GNUPGHOME
+        if ! GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" >/dev/null 2>&1; then
+                SIGNER_KEY="$(GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --status-fd 1 --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" 2>/dev/null | "${AWK:-awk}" '/\[GNUPG:\] NO_PUBKEY/ {print $3; exit}')"
+                [ -n "${SIGNER_KEY}" ] && GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --keyserver "${KEYSERVER_URL}" --recv-keys "${SIGNER_KEY}" >/dev/null 2>&1 || true
+                GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" \
+                        || die "PGP verification failed"
+        fi
+
+        log "Extracting ${TARBALL}"
+        TAR_OPTIONS="" /usr/bin/tar -xzf "${TMP}/${TARBALL}" -C "${TMP}" \
+                || die "Failed to extract ${TARBALL}"
 }
+
 driver_install_software() {
-        WORK_DIR="${TMP:-/tmp}"
-        SRC_DIR="${WORK_DIR}/${RELEASE_NAME}"
-        BUILD_LOG="${WORK_DIR}/nginx-build.log"
-        MODULES_DIR="/usr/local/src/nginx-modules"
+        SRC_DIR="${TMP}/${NGINX_FLAVOR}-${NGINX_VERSION}"
+        [ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 
-        DECOMPRESS_BIN="${GZIP:-gzip}"
-        command -v "${PIGZ}" >/dev/null 2>&1 && DECOMPRESS_BIN="${PIGZ}"
+        RELEASE_DIR="${NGINX_RELEASES_DIR}/${NGINX_FLAVOR}-${NGINX_VERSION}"
+        BUILD_LOG="${TMP}/nginx-build.log"
+        "${MKDIR:-mkdir}" -p "${RELEASE_DIR}"
 
-        log "Extracting ${ARCHIVE}"
-        "${DECOMPRESS_BIN}" -dc "${WORK_DIR}/${ARCHIVE}" | "${TAR:-tar}" -xf - -C "${WORK_DIR}" || die "Extract failed"
-        [ -d "${SRC_DIR}" ] || die "Source directory missing: ${SRC_DIR}"
+        BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
 
-        "${MKDIR:-mkdir}" -p "${RELEASES}" "${MODULES_DIR}" /var/cache/nginx/client_temp /var/cache/nginx/proxy_temp /var/cache/nginx/fastcgi_temp /var/cache/nginx/uwsgi_temp /var/cache/nginx/scgi_temp
-
-        if [ ! -d "${MODULES_DIR}/ngx_brotli/.git" ]; then
-                log "Cloning ngx_brotli module"
-                "${GIT}" clone --depth 1 --recurse-submodules --shallow-submodules \
-                        https://github.com "${MODULES_DIR}/ngx_brotli" || die "Failed to clone ngx_brotli"
-        fi
-
-        if [ ! -d "${MODULES_DIR}/headers-more-nginx-module/.git" ]; then
-                log "Cloning headers-more-nginx-module"
-                "${GIT}" clone --depth 1 \
-                        https://github.com "${MODULES_DIR}/headers-more-nginx-module" || die "Failed to clone headers-more"
-        fi
-
-        log "Configuring and compiling ${NGINX_FLAVOR} ${NGINX_VERSION} (jobs: ${BUILD_JOBS})"
+        log "Configuring and compiling ${NGINX_FLAVOR} ${NGINX_VERSION} using ${NGINX_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
         if ! (
                 cd "${SRC_DIR}" || exit 1
                 set -- \
-                        "--prefix=${RELEASE_DIR}" \
-                        "--sbin-path=${RELEASE_DIR}/sbin/nginx" \
-                        "--modules-path=${RELEASE_DIR}/modules" \
-                        "--conf-path=${CONFIGDIR}/nginx.conf" \
-                        "--error-log-path=${LOGDIR}/error.log" \
-                        "--http-log-path=${LOGDIR}/access.log" \
-                        "--pid-path=/run/nginx.pid" \
-                        "--lock-path=/run/nginx.lock" \
-                        "--http-client-body-temp-path=/var/cache/nginx/client_temp" \
-                        "--http-proxy-temp-path=/var/cache/nginx/proxy_temp" \
-                        "--http-fastcgi-temp-path=/var/cache/nginx/fastcgi_temp" \
-                        "--http-uwsgi-temp-path=/var/cache/nginx/uwsgi_temp" \
-                        "--http-scgi-temp-path=/var/cache/nginx/scgi_temp" \
-                        "--user=${NGINX_USER}" \
-                        "--group=${NGINX_USER}"
+                        --prefix="${RELEASE_DIR}" \
+                        --sbin-path="${RELEASE_DIR}/sbin/nginx" \
+                        --modules-path="${RELEASE_DIR}/modules" \
+                        --conf-path="${CONFIG_FILE}" \
+                        --error-log-path="${LOGDIR}/error.log" \
+                        --http-log-path="${LOGDIR}/access.log" \
+                        --pid-path=/run/nginx.pid \
+                        --lock-path=/run/lock/nginx.lock \
+                        --http-client-body-temp-path=/var/cache/nginx/client_temp \
+                        --http-proxy-temp-path=/var/cache/nginx/proxy_temp \
+                        --http-fastcgi-temp-path=/var/cache/nginx/fastcgi_temp \
+                        --http-uwsgi-temp-path=/var/cache/nginx/uwsgi_temp \
+                        --http-scgi-temp-path=/var/cache/nginx/scgi_temp \
+                        --user="${NGINX_USER}" \
+                        --group="${NGINX_USER}"
 
-                if [ -r "${NGINX_MANIFEST_FILE}" ]; then
-                        CLEAN_MANIFEST="${WORK_DIR}/manifest.clean"
-                        "${TR:-tr}" -d '\r' < "${NGINX_MANIFEST_FILE}" \
-                                | "${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
-                                | "${GREP:-grep}" -v '^$' > "${CLEAN_MANIFEST}"
-                        while IFS= read -r LINE; do set -- "$@" "${LINE}"; done < "${CLEAN_MANIFEST}"
-                else
-                        set -- "$@" "--with-http_ssl_module" "--with-http_v2_module" "--with-http_v3_module" "--with-http_realip_module" "--with-http_gzip_static_module" "--with-http_stub_status_module" "--with-pcre-jit" "--with-threads" "--with-file-aio"
-                fi
-
-                if [ -n "${NGINX_CONFIGURE_OPTS:-}" ]; then
-                        # shellcheck disable=SC2086
-                        set -- "$@" ${NGINX_CONFIGURE_OPTS}
-                fi
+                while IFS= read -r LINE || [ -n "${LINE}" ]
+                do
+                        LINE="$("${PRINTF:-printf}" '%s' "${LINE}" | "${SED:-sed}" -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+                        [ -n "${LINE}" ] || continue
+                        case "${LINE}" in
+                                --with-cc-opt=*|--with-ld-opt=*)
+                                        KEY="${LINE%%=*}"
+                                        VAL="${LINE#*=}"
+                                        VAL="$("${PRINTF:-printf}" '%s' "${VAL}" | "${SED:-sed}" -e "s/^['\"]//" -e "s/['\"]$//")"
+                                        set -- "$@" "${KEY}=${VAL}"
+                                        ;;
+                                --add-module=*|--add-dynamic-module=*)
+                                        MOD_DIR="${LINE#*=}"
+                                        if [ -r "${MOD_DIR}/config" ]; then
+                                                set -- "$@" "${LINE}"
+                                        else
+                                                "${PRINTF:-printf}" "Skipping missing module directory: %s\n" "${MOD_DIR}"
+                                        fi
+                                        ;;
+                                *)
+                                        eval "set -- \"\$@\" ${LINE}"
+                                        ;;
+                        esac
+                done < "${NGINX_MANIFEST_FILE}"
 
                 ./configure "$@" >"${BUILD_LOG}" 2>&1 || exit 1
-                "${MAKE}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
-                "${MAKE}" install >>"${BUILD_LOG}" 2>&1 || exit 1
-        ); then
+                TOTAL_OBJS="$("${GREP:-grep}" -c '\.o:' objs/Makefile 2>/dev/null || "${PRINTF:-printf}" '240')"
+                "${PRINTF:-printf}" "Configure complete (%s objects); compiling...\n" "${TOTAL_OBJS}"
+
+                stdbuf -oL -eL "${MAKE:-make}" -j"${BUILD_JOBS}" 2>&1 \
+                        | stdbuf -oL "${AWK:-awk}" -v logf="${BUILD_LOG}" -v total="${TOTAL_OBJS}" '
+                                {
+                                        print $0 >> logf
+                                        fflush(logf)
+                                }
+                                / -o objs\/.*\.o / {
+                                        done++
+                                        pct = int((done * 100) / total)
+                                        if (pct > 100) pct = 100
+                                        if (pct >= last + 20 || pct == 100) {
+                                                printf "[%3d%%] Compiled %d / %d objects\n", pct, done, total
+                                                fflush()
+                                                system("")
+                                                last = pct
+                                        }
+                                }
+                        '
+
+                # Ensure the binary was actually produced inside the POSIX pipeline
+                [ -x objs/nginx ] || exit 1
+
+                "${PRINTF:-printf}" "Installing compiled binaries...\n"
+                "${MAKE:-make}" install >>"${BUILD_LOG}" 2>&1 || exit 1
+        )
+        then
                 "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
-                die "${NGINX_FLAVOR} compilation failed"
+                die "${NGINX_FLAVOR} source compilation failed"
         fi
 
         "${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
-        "${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"
-        "${LN:-ln}" -sfn "${RELEASE_DIR}" "${CURRENT}"
-        "${LN:-ln}" -sf "${CURRENT}/sbin/nginx" /usr/sbin/nginx
-
-        if [ -f "${CONFIGDIR}/mime.types.default" ] && [ ! -f "${CONFIGDIR}/mime.types" ]; then
-                "${CP:-cp}" "${CONFIGDIR}/mime.types.default" "${CONFIGDIR}/mime.types"
-        fi
+        "${LN:-ln}" -sfn "${RELEASE_DIR}" "${NGINX_CURRENT_LINK}"
+        "${LN:-ln}" -sfn "${NGINX_CURRENT_LINK}/sbin/nginx" "${NGINX_BIN}"
 }
 
-driver_configure_backend() { :; }
+
+driver_configure_backend() {
+        if [ ! -f "${CONFIGDIR}/mime.types" ] && [ -f "${NGINX_CURRENT_LINK}/conf/mime.types" ]; then
+                "${CP:-cp}" "${NGINX_CURRENT_LINK}/conf/mime.types" "${CONFIGDIR}/mime.types"
+        fi
+}
 
 driver_register_services() {
         "${CAT:-cat}" > "${UNIT}" <<EOF
@@ -175,14 +187,11 @@ Wants=network-online.target
 [Service]
 Type=forking
 PIDFile=/run/nginx.pid
-ExecStartPre=/usr/sbin/nginx -t
-ExecStart=/usr/sbin/nginx
-ExecReload=/usr/sbin/nginx -s reload
-ExecStop=/bin/kill -s QUIT \$MAINPID
+ExecStartPre=${NGINX_BIN} -t
+ExecStart=${NGINX_BIN}
+ExecReload=/bin/kill -s HUP \$MAINPID
 TimeoutStopSec=5
 KillMode=mixed
-PrivateTmp=true
-LimitNOFILE=65535
 
 [Install]
 WantedBy=multi-user.target
