@@ -262,8 +262,9 @@ verify_installation() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-validate_arguments "$@"; check_existing_installation; check_environment; check_dependencies; 
+validate_arguments "$@"; check_environment; check_existing_installation; check_dependencies
 prepare_environment; driver_acquire_software; driver_install_software; configure_software
 apply_permissions; register_services; activate_services; verify_installation
+
 
 
