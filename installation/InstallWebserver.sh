@@ -79,7 +79,7 @@ WEBSERVER_LOWER=$(${ECHO} "${WEBSERVER_CHOICE}" | ${TR:-tr} '[:upper:]' '[:lower
 case "${WEBSERVER_LOWER}" in
     nginx)
         ${HOME}/installation/nginx/InstallNginx.sh \
-            --flavor nginx \
+            --flavour nginx \
             --driver nala \
             --webroot /var/www/html/joomla \
             --app joomla \
