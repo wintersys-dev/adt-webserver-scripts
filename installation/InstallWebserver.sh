@@ -89,7 +89,6 @@ case "${WEBSERVER_LOWER}" in
         ;;
     apache|apache2)
         ${HOME}/installation/apache/InstallApache.sh \
-            --flavor apache \
             --driver nala \
             --webroot /var/www/html/joomla \
             --app joomla \
@@ -105,7 +104,6 @@ case "${WEBSERVER_LOWER}" in
         ${CHMOD} 400 "${COMBINED_PEM}"
 
         ${HOME}/installation/lighttpd/InstallLighttpd.sh \
-            --flavor lighttpd \
             --driver nala \
             --webroot /var/www/html/joomla \
             --app joomla \
