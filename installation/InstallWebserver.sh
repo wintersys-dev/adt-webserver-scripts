@@ -1,9 +1,9 @@
 #!/bin/sh
 #: Name:        InstallWebserver.sh
-#: Purpose:     Reads and executes the explicit webserver command from webserver.conf
+#: Purpose:     Dispatches to nginx, apache, or lighttpd using its subdirectory webserver.conf
 #: Author:      Peter Winter
 #: Date:        24/12/2026
-#: Version:     1.3
+#: Version:     1.4
 set -eu
 
 if [ -r /home/homedir.dat ]; then
@@ -18,7 +18,22 @@ fi
 
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 
-WEBSERVER_CONFIG="${WEBSERVER_CONFIG:-${HOME}/installation/webserver.conf}"
+# Default to toolkit variable if set in Environment.sh, otherwise nginx
+ENGINE="${WEBSERVER_CHOICE:-${WEBSERVER:-nginx}}"
+
+# Allow --engine nginx|apache|lighttpd as first CLI flag while preserving remaining overrides
+if [ "${1:-}" = "--engine" ]; then
+	[ "$#" -ge 2 ] || die "Missing value for --engine"
+	ENGINE="$2"
+	shift 2
+fi
+
+case "${ENGINE}" in
+	nginx|apache|lighttpd) ;;
+	*) die "Unsupported webserver engine: ${ENGINE} (expected: nginx, apache, lighttpd)" ;;
+esac
+
+WEBSERVER_CONFIG="${HOME}/installation/${ENGINE}/webserver.conf"
 [ -r "${WEBSERVER_CONFIG}" ] || die "Missing webserver config: ${WEBSERVER_CONFIG}"
 
 CMD_LINE="$("${GREP:-grep}" -vE '^[[:space:]]*(#|$)' "${WEBSERVER_CONFIG}" | "${HEAD:-head}" -n 1)"
@@ -29,3 +44,4 @@ eval "set -- ${CMD_LINE} \"\$@\""
 [ -x "$1" ] || die "Webserver installer not executable: $1"
 
 exec "$@"
+
