@@ -74,10 +74,10 @@ for CMD in curl php unzip git awk sed grep mkdir cp ln chown chmod rm su; do
         command -v "$CMD" >/dev/null 2>&1 || die "Missing dependency: $CMD"
 done
 
-case "${DRUPAL_FLAVOR}" in
+case "${DRUPAL_FLAVOUR}" in
         drupal)     COMPOSER_PKG="drupal/recommended-project" ;;
         drupal-cms) COMPOSER_PKG="drupal/cms" ;;
-        *)          die "Unsupported flavor: ${DRUPAL_FLAVOR} (expected: drupal, drupal-cms)" ;;
+        *)          die "Unsupported flavor: ${DRUPAL_FLAVOUR} (expected: drupal, drupal-cms)" ;;
 esac
 
 [ -n "${DB_NAME}" ] && [ -n "${DB_USER}" ] && [ -n "${DB_PASS}" ] || die "--db-name, --db-user, and --db-pass are required."
@@ -209,5 +209,5 @@ fi
 
 
 [ -f "${SETTINGS_FILE}" ] || die "settings.php was not generated."
-"${PRINTF:-printf}" "%s deployed and configured at %s (-> %s/web)\n" "${DRUPAL_FLAVOR}" "${WEBROOT}" "${PROJECT_DIR}"
+"${PRINTF:-printf}" "%s deployed and configured at %s (-> %s/web)\n" "${DRUPAL_FLAVOUR}" "${WEBROOT}" "${PROJECT_DIR}"
 
