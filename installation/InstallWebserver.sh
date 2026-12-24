@@ -21,6 +21,7 @@ WEBSITE_URL=$(${extract_config_value_script} WEBSITEURL)
 SSL_GENERATION_SERVICE=$(${extract_config_value_script} SSLGENERATIONSERVICE)
 DNS_CHOICE=$(${extract_config_value_script} DNSCHOICE)
 WEBSERVER_CHOICE=$(${extract_config_value_script} WEBSERVERCHOICE || echo "nginx")
+APPLICATION=$(${extract_config_value_script} APPLICATION || echo "joomla")
 
 service_token=""
 if [ "${SSL_GENERATION_SERVICE}" = "LETSENCRYPT" ]
@@ -73,16 +74,18 @@ else
     SERVER_NAMES="${WEBSITE_URL}"
 fi
 
-# Normalize webserver choice to lowercase for matching
+# Normalize webserver and application names to lowercase
 WEBSERVER_LOWER=$(${ECHO} "${WEBSERVER_CHOICE}" | ${TR:-tr} '[:upper:]' '[:lower:]')
+APP_LOWER=$(${ECHO} "${APPLICATION}" | ${TR:-tr} '[:upper:]' '[:lower:]')
+WEBROOT="/var/www/html/${APP_LOWER}"
 
 case "${WEBSERVER_LOWER}" in
     nginx)
         ${HOME}/installation/nginx/InstallNginx.sh \
-            --flavour nginx \
+            --flavor nginx \
             --driver nala \
-            --webroot /var/www/html/joomla \
-            --app joomla \
+            --webroot "${WEBROOT}" \
+            --app "${APP_LOWER}" \
             --server-name "${SERVER_NAMES}" \
             --ssl-cert "${CERT_FILE}" \
             --ssl-key "${KEY_FILE}"
@@ -90,8 +93,8 @@ case "${WEBSERVER_LOWER}" in
     apache|apache2)
         ${HOME}/installation/apache/InstallApache.sh \
             --driver nala \
-            --webroot /var/www/html/joomla \
-            --app joomla \
+            --webroot "${WEBROOT}" \
+            --app "${APP_LOWER}" \
             --server-name "${SERVER_NAMES}" \
             --ssl-cert "${CERT_FILE}" \
             --ssl-key "${KEY_FILE}"
@@ -99,11 +102,11 @@ case "${WEBSERVER_LOWER}" in
     lighttpd)
         ${HOME}/installation/lighttpd/InstallLighttpd.sh \
             --driver nala \
-            --webroot /var/www/html/joomla \
-            --app joomla \
+            --webroot "${WEBROOT}" \
+            --app "${APP_LOWER}" \
             --server-name "${SERVER_NAMES}" \
             --ssl-cert "${CERT_FILE}" \
-            --ssl-key "${KEY_FILE}" 
+            --ssl-key "${KEY_FILE}"
         ;;
     *)
         ${ECHO} "${0} $(${DATE}): Unsupported webserver choice: ${WEBSERVER_CHOICE}" >&2
@@ -112,4 +115,19 @@ case "${WEBSERVER_LOWER}" in
         ;;
 esac
 
+# Remove placeholder index.html unless the deployed application requires it
+case "${APP_LOWER}" in
+    html|static|custom)
+        ${ECHO} "${0} $(${DATE}): Keeping index.html for ${APP_LOWER} application"
+        ;;
+    *)
+        if [ -f "${WEBROOT}/index.html" ] && [ -f "${WEBROOT}/index.php" ]
+        then
+            ${ECHO} "${0} $(${DATE}): Removing ${WEBROOT}/index.html so index.php is served"
+            ${RM:-rm} -f "${WEBROOT}/index.html"
+        fi
+        ;;
+esac
+
 ${TOUCH} "${install_webserver_script}"
+
