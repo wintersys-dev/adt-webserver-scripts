@@ -58,7 +58,7 @@ case "${APPLICATION_TYPE}" in
 			"$@"
 		;;
 	wordpress)
-		exec "${APP_DIR}/DeployWordPress.sh" \
+		exec "${APP_DIR}/DeployWordpress.sh" \
 			--url "${SITE_URL}" \
 			--webroot "/var/www/html/wordpress" \
 			--site-title "${SITE_NAME}" \
