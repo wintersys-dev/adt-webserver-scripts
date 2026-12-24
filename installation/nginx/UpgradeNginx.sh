@@ -22,10 +22,10 @@ log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
 
 while [ "$#" -gt 0 ]; do
         case "$1" in
-                --flavour)  [ "$#" -ge 2 ] || die "Missing flavor"; NGINX_FLAVOUR="$2"; shift 2 ;;
+                --flavour)  [ "$#" -ge 2 ] || die "Missing flavour"; NGINX_FLAVOUR="$2"; shift 2 ;;
                 --version) [ "$#" -ge 2 ] || die "Missing version"; TARGET_VERSION="$2"; shift 2 ;;
                 -h|--help)
-                        echo "Usage: $0 --flavor nginx|freenginx --version VERSION"
+                        echo "Usage: $0 --flavour nginx|freenginx --version VERSION"
                         exit 0 ;;
                 *) die "Unknown argument: $1" ;;
         esac
@@ -35,7 +35,7 @@ done
 case "${NGINX_FLAVOUR}" in
         nginx)     BASE="/opt/nginx" ;;
         freenginx) BASE="/opt/freenginx" ;;
-        *)         die "Unsupported flavor: ${NGINX_FLAVOUR}" ;;
+        *)         die "Unsupported flavour: ${NGINX_FLAVOUR}" ;;
 esac
 
 [ -n "${TARGET_VERSION}" ] || die "--version is required."
