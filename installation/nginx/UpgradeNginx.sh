@@ -11,7 +11,7 @@ if [ -r /home/homedir.dat ]; then
         [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 fi
 
-NGINX_FLAVOR="nginx"
+NGINX_FLAVOUR="nginx"
 TARGET_VERSION=""
 PID_FILE="/run/nginx.pid"
 OLD_PID_FILE="${PID_FILE}.oldbin"
@@ -22,7 +22,7 @@ log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
 
 while [ "$#" -gt 0 ]; do
         case "$1" in
-                --flavor)  [ "$#" -ge 2 ] || die "Missing flavor"; NGINX_FLAVOR="$2"; shift 2 ;;
+                --flavour)  [ "$#" -ge 2 ] || die "Missing flavor"; NGINX_FLAVOUR="$2"; shift 2 ;;
                 --version) [ "$#" -ge 2 ] || die "Missing version"; TARGET_VERSION="$2"; shift 2 ;;
                 -h|--help)
                         echo "Usage: $0 --flavor nginx|freenginx --version VERSION"
@@ -32,10 +32,10 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
-case "${NGINX_FLAVOR}" in
+case "${NGINX_FLAVOUR}" in
         nginx)     BASE="/opt/nginx" ;;
         freenginx) BASE="/opt/freenginx" ;;
-        *)         die "Unsupported flavor: ${NGINX_FLAVOR}" ;;
+        *)         die "Unsupported flavor: ${NGINX_FLAVOUR}" ;;
 esac
 
 [ -n "${TARGET_VERSION}" ] || die "--version is required."
