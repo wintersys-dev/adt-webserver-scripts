@@ -85,7 +85,7 @@ Supported `--app` values: `static`, `joomla`, `wordpress`, `drupal`, `drupal-cms
 
 ### Drupal & Drupal CMS (`applications/DeployDrupal.sh`)
 ./applications/DeployDrupal.sh \
-  --flavor drupal-cms --webroot /var/www/html/drupal-cms \
+  --flavour drupal-cms --webroot /var/www/html/drupal-cms \
   --site-name "My Drupal Site" \
   --admin-user "admin" --admin-password "StrongAdminPassword!" --admin-email "admin@example.com" \
   --db-name "drupal_db" --db-user "drupal_user" --db-pass "StrongDbPassword!"
