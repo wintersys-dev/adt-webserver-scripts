@@ -1,7 +1,7 @@
 #!/bin/sh
 #: Name:        nala.sh
 #: Purpose:     Modular NGINX APT driver via Nala from official nginx.org repos
-#: Requires:    ca-certificates curl gnupg lsb-release libnginx-mod-http-headers-more-filter
+#: Requires:    ca-certificates curl gnupg lsb-release
 set -eu
 
 if [ -r /home/homedir.dat ]; then
