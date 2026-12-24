@@ -77,7 +77,7 @@ done
 case "${DRUPAL_FLAVOUR}" in
         drupal)     COMPOSER_PKG="drupal/recommended-project" ;;
         drupal-cms) COMPOSER_PKG="drupal/cms" ;;
-        *)          die "Unsupported flavor: ${DRUPAL_FLAVOUR} (expected: drupal, drupal-cms)" ;;
+        *)          die "Unsupported flavour: ${DRUPAL_FLAVOUR} (expected: drupal, drupal-cms)" ;;
 esac
 
 [ -n "${DB_NAME}" ] && [ -n "${DB_USER}" ] && [ -n "${DB_PASS}" ] || die "--db-name, --db-user, and --db-pass are required."
@@ -150,7 +150,7 @@ fi
 DB_URL="${DB_DRIVER}://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
 
 log "Running Drush headless site:install as ${WEB_USER}"
-if [ "${DRUPAL_FLAVOR}" = "drupal-cms" ]; then
+if [ "${DRUPAL_FLAVOUR}" = "drupal-cms" ]; then
         su -s /bin/sh "${WEB_USER}" -c "'${PROJECT_DIR}/vendor/bin/drush' site:install \
                 --root='${PROJECT_DIR}/web' \
                 --db-url='${DB_URL}' \
