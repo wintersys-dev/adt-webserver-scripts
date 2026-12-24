@@ -73,7 +73,7 @@ case "${APPLICATION_TYPE}" in
 		;;
 	drupal|drupal-cms)
 		exec "${APP_DIR}/DeployDrupal.sh" \
-			--flavor "${APPLICATION_TYPE}" \
+			--flavour "${APPLICATION_TYPE}" \
 			--webroot "/var/www/html/${APPLICATION_TYPE}" \
 			--site-name "${SITE_NAME}" \
 			--admin-user "${ADMIN_USER}" \
