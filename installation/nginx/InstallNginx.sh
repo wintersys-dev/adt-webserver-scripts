@@ -57,8 +57,8 @@ NGINX_BIN="/usr/sbin/nginx"
 
 usage() {
         "${CAT:-cat}" <<EOF
-Usage: $0 [--flavor nginx|freenginx] [--driver nala|source] [--app NAME] [OPTIONS]
-  --flavor FLAVOR         nginx or freenginx (default: nginx)
+Usage: $0 [--flavour nginx|freenginx] [--driver nala|source] [--app NAME] [OPTIONS]
+  --flavour FLAVOR         nginx or freenginx (default: nginx)
   --driver DRIVER         nala or source (default: nala for nginx, source for freenginx)
   --webroot WEBROOT       webroot of the application (for example: /var/www/html/joomla)             
   --app NAME              App template in apps/ (e.g. static, joomla, wordpress, drupal, moodle)
@@ -81,7 +81,7 @@ validate_arguments() {
         while [ "$#" -gt 0 ]
         do
                 case "$1" in
-                        --flavor)       [ "$#" -ge 2 ] || die "Missing flavor"; NGINX_FLAVOR="$2"; shift 2 ;;
+                        --flavour)       [ "$#" -ge 2 ] || die "Missing flavour"; NGINX_FLAVOR="$2"; shift 2 ;;
                         --driver)       [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
                         --webroot)      [ "$#" -ge 2 ] || die "Missing webroot"; WEBROOT="$2"; shift 2 ;;
                         --app)          [ "$#" -ge 2 ] || die "Missing app"; NGINX_APP="$2"; shift 2 ;;
@@ -99,7 +99,7 @@ validate_arguments() {
                 esac
         done
 
-        case "${NGINX_FLAVOR}" in nginx|freenginx) ;; *) die "Unsupported flavor: ${NGINX_FLAVOR}" ;; esac
+        case "${NGINX_FLAVOR}" in nginx|freenginx) ;; *) die "Unsupported flavour: ${NGINX_FLAVOR}" ;; esac
         case "${DRIVER}" in nala|source) ;; *) die "Unsupported driver: ${DRIVER} (expected: nala, source)" ;; esac
         [ "${NGINX_FLAVOR}" = "freenginx" ] && [ "${DRIVER}" != "source" ] && die "freenginx requires explicit --driver source"
         case "${NGINX_BRANCH}" in mainline|stable) ;; *) die "Unsupported branch: ${NGINX_BRANCH}" ;; esac
@@ -154,7 +154,7 @@ check_dependencies() {
 }
 
 check_existing_installation() {
-        log "Checking existing installations (flavor: ${NGINX_FLAVOR}, driver: ${DRIVER})"
+        log "Checking existing installations (flavour: ${NGINX_FLAVOR}, driver: ${DRIVER})"
         "${SYSTEMCTL:-systemctl}" is-active --quiet nginx.service 2>/dev/null && die "NGINX service already running."
         [ ! -f "${CONFIG_FILE}" ] || [ -L "${CONFIG_FILE}" ] || die "Existing config: ${CONFIG_FILE}"
         driver_check_existing
