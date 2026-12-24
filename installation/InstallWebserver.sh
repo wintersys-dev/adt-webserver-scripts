@@ -82,7 +82,7 @@ WEBROOT="/var/www/html/${APP_LOWER}"
 case "${WEBSERVER_LOWER}" in
     nginx)
         ${HOME}/installation/nginx/InstallNginx.sh \
-            --flavor nginx \
+            --flavour nginx \
             --driver nala \
             --webroot "${WEBROOT}" \
             --app "${APP_LOWER}" \
