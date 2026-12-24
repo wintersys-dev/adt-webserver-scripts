@@ -97,20 +97,13 @@ case "${WEBSERVER_LOWER}" in
             --ssl-key "${KEY_FILE}"
         ;;
     lighttpd)
-        # Lighttpd often requires a combined PEM file (cert + privkey)
-        COMBINED_PEM="${SSL_DIR}/combined.pem"
-        cat "${CERT_FILE}" "${KEY_FILE}" > "${COMBINED_PEM}"
-        ${CHOWN} www-data:www-data "${COMBINED_PEM}"
-        ${CHMOD} 400 "${COMBINED_PEM}"
-
         ${HOME}/installation/lighttpd/InstallLighttpd.sh \
             --driver nala \
             --webroot /var/www/html/joomla \
             --app joomla \
             --server-name "${SERVER_NAMES}" \
             --ssl-cert "${CERT_FILE}" \
-            --ssl-key "${KEY_FILE}" \
-            --ssl-combined "${COMBINED_PEM}"
+            --ssl-key "${KEY_FILE}" 
         ;;
     *)
         ${ECHO} "${0} $(${DATE}): Unsupported webserver choice: ${WEBSERVER_CHOICE}" >&2
