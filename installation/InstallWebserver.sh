@@ -83,7 +83,7 @@ case "${WEBSERVER_LOWER}" in
     nginx)
         ${HOME}/installation/nginx/InstallNginx.sh \
             --flavour nginx \
-            --driver nala \
+            --driver source \
             --webroot "${WEBROOT}" \
             --app "${APP_LOWER}" \
             --server-name "${SERVER_NAMES}" \
