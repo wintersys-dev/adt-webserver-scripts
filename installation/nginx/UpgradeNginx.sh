@@ -39,7 +39,7 @@ case "${NGINX_FLAVOUR}" in
 esac
 
 [ -n "${TARGET_VERSION}" ] || die "--version is required."
-NEW_RELEASE="${BASE}/releases/${NGINX_FLAVOR}-${TARGET_VERSION}"
+NEW_RELEASE="${BASE}/releases/${NGINX_FLAVOUR}-${TARGET_VERSION}"
 CURRENT_LINK="${BASE}/current"
 
 [ -x "${NEW_RELEASE}/sbin/nginx" ] || die "Target binary not found: ${NEW_RELEASE}/sbin/nginx"
@@ -53,7 +53,7 @@ if [ -L "${CURRENT_LINK}" ]; then
         PREV_TARGET="$(readlink -f "${CURRENT_LINK}")"
 fi
 
-log "Testing configuration syntax against new ${NGINX_FLAVOR} ${TARGET_VERSION} binary"
+log "Testing configuration syntax against new ${NGINX_FLAVOUR} ${TARGET_VERSION} binary"
 "${NEW_RELEASE}/sbin/nginx" -t || die "New binary failed configuration syntax check."
 
 log "Switching ${CURRENT_LINK} -> ${NEW_RELEASE}"
@@ -97,5 +97,5 @@ kill -QUIT "${OLD_PID}" || rollback
 
 sleep 1
 "${NGINX_BIN}" -v
-"${PRINTF:-printf}" "Zero-downtime upgrade to %s %s complete (active PID: %s)\n" "${NGINX_FLAVOR}" "${TARGET_VERSION}" "${NEW_PID}"
+"${PRINTF:-printf}" "Zero-downtime upgrade to %s %s complete (active PID: %s)\n" "${NGINX_FLAVOUR}" "${TARGET_VERSION}" "${NEW_PID}"
 
