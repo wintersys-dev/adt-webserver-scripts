@@ -157,7 +157,7 @@ check_dependencies() {
 
 check_existing_installation() {
         log "Checking existing installations (flavour: ${NGINX_FLAVOR}, driver: ${DRIVER})"
-        "${SYSTEMCTL:-systemctl}" is-active --quiet nginx.service 2>/dev/null && die "NGINX service already running."
+        "${RUN_SERVICE_COMMAND}" is-active --quiet nginx.service 2>/dev/null && die "NGINX service already running."
         [ ! -f "${CONFIG_FILE}" ] || [ -L "${CONFIG_FILE}" ] || die "Existing config: ${CONFIG_FILE}"
         driver_check_existing
 }
@@ -242,13 +242,13 @@ apply_permissions() {
 
 register_services() {
         driver_register_services
-        "${SYSTEMCTL:-systemctl}" daemon-reload
-        "${SYSTEMCTL:-systemctl}" enable nginx.service || die "Failed to enable nginx service."
+        "${RUN_SERVICE_COMMAND}"  daemon-reload
+        "${RUN_SERVICE_COMMAND}"  enable nginx.service || die "Failed to enable nginx service."
 }
 
 activate_services() {
         "${NGINX_BIN}" -t || die "Configuration syntax check failed."
-        if ! "${SYSTEMCTL:-systemctl}" restart nginx.service; then
+        if ! "${RUN_SERVICE_COMMAND}" restart nginx.service; then
                 "${JOURNALCTL}" -u nginx.service -n 50 --no-pager >&2 || true
                 [ -f "${LOGDIR}/error.log" ] && "${CAT:-cat}" "${LOGDIR}/error.log" >&2
                 die "${NGINX_FLAVOR} failed to start."
@@ -257,7 +257,7 @@ activate_services() {
 
 verify_installation() {
         "${NGINX_BIN}" -v
-        "${SYSTEMCTL:-systemctl}" is-active --quiet nginx.service || die "nginx service is not active."
+        "${RUN_SERVICE_COMMAND}" is-active --quiet nginx.service || die "nginx service is not active."
         "${PRINTF:-printf}" "%s (%s/%s) ready on %s:%s\n" "${NGINX_FLAVOR}" "${DRIVER}" "${NGINX_APP}" "${BIND_ADDRESS}" "${NGINX_PORT}"
 }
 
