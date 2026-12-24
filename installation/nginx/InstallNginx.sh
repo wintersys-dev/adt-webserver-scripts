@@ -29,6 +29,8 @@ USERADD="${USERADD:-$(command -v useradd 2>/dev/null || "${PRINTF:-printf}" '/us
 JOURNALCTL="${JOURNALCTL:-$(command -v journalctl 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/journalctl')}"
 NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
 
+RUN_SERVICE_COMMAND="${RUN_SERVICE_COMMAND:-${HOME}/helpers/RunServiceCommand.sh}"
+
 NGINX_FLAVOR="nginx"
 DRIVER="nala"
 NGINX_VERSION=""
