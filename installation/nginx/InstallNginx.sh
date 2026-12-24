@@ -165,136 +165,70 @@ prepare_environment() {
         "${GETENT}" group "${NGINX_USER}" >/dev/null 2>&1 || "${GROUPADD}" --system "${NGINX_USER}"
         "${ID:-id}" "${NGINX_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${NGINX_USER}" --home-dir /nonexistent --shell /usr/sbin/nologin "${NGINX_USER}"
 }
+
+render_template() {
+	SRC_TPL="$1"
+	DEST_CONF="$2"
+	"${SED:-sed}" \
+		-e "s|__NGINX_USER__|${NGINX_USER}|g" \
+		-e "s|__CPU_WORKERS__|${CPU_WORKERS}|g" \
+		-e "s|__LOGDIR__|${LOGDIR}|g" \
+		-e "s|__CONFIGDIR__|${CONFIGDIR}|g" \
+		-e "s|__LISTEN_DIRECTIVE__|${LISTEN_DIRECTIVE}|g" \
+		-e "s|__SSL_TCP_LISTEN__|${SSL_TCP_LISTEN}|g" \
+		-e "s|__SSL_UDP_LISTEN__|${SSL_UDP_LISTEN}|g" \
+		-e "s|__SERVER_NAME__|${SERVER_NAME}|g" \
+		-e "s|__WEBROOT__|${WEBROOT}|g" \
+		-e "s|__SSL_CERT__|${SSL_CERT}|g" \
+		-e "s|__SSL_KEY__|${SSL_KEY}|g" \
+		-e "s|__PHP_SOCKET__|${PHP_SOCKET}|g" \
+		"${SRC_TPL}" > "${DEST_CONF}"
+}
+
 configure_software() {
-        log "Writing shared ${NGINX_FLAVOR} configuration (app: ${NGINX_APP})"
-        "${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets" "${WEBROOT}" "${LOGDIR}" /var/cache/nginx
-        "${RM:-rm}" -f "${CONFIG_FILE}"
+	log "Writing shared ${NGINX_FLAVOR} configuration (app: ${NGINX_APP})"
+	"${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets" "${WEBROOT}" "${LOGDIR}" /var/cache/nginx
+	"${RM:-rm}" -f "${CONFIG_FILE}"
 
-        CPU_WORKERS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" 'auto')"
-        if [ "${BIND_ADDRESS}" = "0.0.0.0" ]; then
-                LISTEN_DIRECTIVE="${NGINX_PORT} default_server"
-                SSL_TCP_LISTEN="443 ssl"
-                SSL_UDP_LISTEN="443 quic reuseport"
-        else
-                LISTEN_DIRECTIVE="${BIND_ADDRESS}:${NGINX_PORT} default_server"
-                SSL_TCP_LISTEN="${BIND_ADDRESS}:443 ssl"
-                SSL_UDP_LISTEN="${BIND_ADDRESS}:443 quic reuseport"
-        fi
+	CPU_WORKERS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" 'auto')"
+	if [ "${BIND_ADDRESS}" = "0.0.0.0" ]; then
+		LISTEN_DIRECTIVE="${NGINX_PORT} default_server"
+		SSL_TCP_LISTEN="443 ssl"
+		SSL_UDP_LISTEN="443 quic reuseport"
+	else
+		LISTEN_DIRECTIVE="${BIND_ADDRESS}:${NGINX_PORT} default_server"
+		SSL_TCP_LISTEN="${BIND_ADDRESS}:443 ssl"
+		SSL_UDP_LISTEN="${BIND_ADDRESS}:443 quic reuseport"
+	fi
 
-        BROTLI_BLOCK=""
-        HEADERS_CLEAR_BLOCK=""
-        "${NGINX_BIN}" -V 2>&1 | "${GREP:-grep}" -q "ngx_brotli" && BROTLI_BLOCK="
-    brotli on;
-    brotli_comp_level 5;
-    brotli_types text/plain text/css text/xml application/json application/javascript application/xml+rss application/atom+xml image/svg+xml;"
-        "${NGINX_BIN}" -V 2>&1 | "${GREP:-grep}" -q "headers-more" && HEADERS_CLEAR_BLOCK="
-    more_clear_headers Server X-Powered-By X-AspNet-Version X-Runtime;"
+	render_template "${TEMPLATE_DIR}/nginx.conf.tpl" "${CONFIG_FILE}"
 
-        "${CAT:-cat}" > "${CONFIG_FILE}" <<EOF
-user ${NGINX_USER};
-worker_processes ${CPU_WORKERS};
-pid /run/nginx.pid;
-error_log ${LOGDIR}/error.log warn;
+	if "${NGINX_BIN}" -V 2>&1 | "${GREP:-grep}" -q "ngx_brotli"; then
+		"${SED:-sed}" -i 's|__BROTLI_BLOCK__|    brotli on;\n    brotli_comp_level 5;\n    brotli_types text/plain text/css text/xml application/json application/javascript application/xml+rss application/atom+xml image/svg+xml;|' "${CONFIG_FILE}"
+	else
+		"${SED:-sed}" -i '/__BROTLI_BLOCK__/d' "${CONFIG_FILE}"
+	fi
 
-events {
-    worker_connections 2048;
-    multi_accept on;
-    use epoll;
+	if "${NGINX_BIN}" -V 2>&1 | "${GREP:-grep}" -q "headers-more"; then
+		"${SED:-sed}" -i 's|__HEADERS_CLEAR_BLOCK__|    more_clear_headers Server X-Powered-By X-AspNet-Version X-Runtime;|' "${CONFIG_FILE}"
+		"${CAT:-cat}" "${TEMPLATE_DIR}/ssl-quic-hardened.conf" "${TEMPLATE_DIR}/headers-more.conf" > "${CONFIGDIR}/snippets/ssl-quic-hardened.conf"
+	else
+		"${SED:-sed}" -i '/__HEADERS_CLEAR_BLOCK__/d' "${CONFIG_FILE}"
+		"${CAT:-cat}" "${TEMPLATE_DIR}/ssl-quic-hardened.conf" "${TEMPLATE_DIR}/headers-standard.conf" > "${CONFIGDIR}/snippets/ssl-quic-hardened.conf"
+	fi
+
+	render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
+
+	if [ -n "${SSL_CERT}" ] && [ -n "${SSL_KEY}" ]; then
+		render_template "${TEMPLATE_DIR}/vhost-https.conf.tpl" "${CONFIGDIR}/conf.d/default.conf"
+	else
+		render_template "${TEMPLATE_DIR}/vhost-http.conf.tpl" "${CONFIGDIR}/conf.d/default.conf"
+	fi
+
+	[ -f "${WEBROOT}/index.html" ] || "${PRINTF:-printf}" '<h1>%s Ready</h1>\n' "${NGINX_FLAVOR}" > "${WEBROOT}/index.html"
+	driver_configure_backend
 }
 
-http {
-    include       ${CONFIGDIR}/mime.types;
-    default_type  application/octet-stream;
-    log_format main '\$remote_addr - \$remote_user [\$time_local] "\$request" \$status \$body_bytes_sent "\$http_referer" "\$http_user_agent"';
-    access_log ${LOGDIR}/access.log main;
-    sendfile on;
-    tcp_nopush on;
-    tcp_nodelay on;
-    keepalive_timeout 65;
-    server_tokens off;
-${HEADERS_CLEAR_BLOCK}
-    gzip on;
-    gzip_vary on;
-    gzip_proxied any;
-    gzip_comp_level 5;
-    gzip_types text/plain text/css text/xml application/json application/javascript application/xml+rss application/atom+xml image/svg+xml;
-${BROTLI_BLOCK}
-    include ${CONFIGDIR}/conf.d/*.conf;
-}
-EOF
-
-        "${CAT:-cat}" > "${CONFIGDIR}/snippets/ssl-quic-hardened.conf" <<'EOF'
-ssl_protocols TLSv1.3;
-ssl_prefer_server_ciphers off;
-ssl_conf_command Ciphersuites TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256;
-ssl_ecdh_curve X25519:secp384r1;
-ssl_session_timeout 1d;
-ssl_session_cache shared:SSL_QUIC:20m;
-ssl_session_tickets off;
-ssl_early_data on;
-http3 on;
-quic_retry on;
-quic_gso on;
-EOF
-
-        if "${NGINX_BIN}" -V 2>&1 | "${GREP:-grep}" -q "headers-more"; then
-                "${CAT:-cat}" >> "${CONFIGDIR}/snippets/ssl-quic-hardened.conf" <<'EOF'
-more_clear_headers Server X-Powered-By X-AspNet-Version X-Runtime;
-more_set_headers "Alt-Svc: h3=\":443\"; ma=86400";
-more_set_headers "Strict-Transport-Security: max-age=63072000; includeSubDomains";
-more_set_headers "X-Frame-Options: SAMEORIGIN";
-more_set_headers "X-Content-Type-Options: nosniff";
-more_set_headers "Referrer-Policy: strict-origin-when-cross-origin";
-more_set_headers "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()";
-EOF
-        else
-                "${CAT:-cat}" >> "${CONFIGDIR}/snippets/ssl-quic-hardened.conf" <<'EOF'
-add_header Alt-Svc 'h3=":443"; ma=86400' always;
-add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
-add_header X-Frame-Options "SAMEORIGIN" always;
-add_header X-Content-Type-Options "nosniff" always;
-add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
-EOF
-        fi
-
-        "${SED:-sed}" \
-        -e "s|__PHP_SOCKET__|${PHP_SOCKET}|g" \
-        -e "s|__WEBROOT__|${WEBROOT}|g" \
-        "${APP_TEMPLATE}" > "${CONFIGDIR}/snippets/app-routes.conf"
-
-        if [ -n "${SSL_CERT}" ] && [ -n "${SSL_KEY}" ]; then
-                "${CAT:-cat}" > "${CONFIGDIR}/conf.d/default.conf" <<EOF
-server {
-    listen ${SSL_TCP_LISTEN};
-    listen ${SSL_UDP_LISTEN};
-    http2 on;
-    server_name ${SERVER_NAME};
-    root ${WEBROOT};
-    ssl_certificate     ${SSL_CERT};
-    ssl_certificate_key ${SSL_KEY};
-    include ${CONFIGDIR}/snippets/ssl-quic-hardened.conf;
-    if (\$ssl_early_data = "1") { set \$early_unsafe "\${request_method}"; }
-    if (\$early_unsafe ~* "^(POST|PUT|DELETE|PATCH)$") { return 425; }
-    include ${CONFIGDIR}/snippets/app-routes.conf;
-    location = /nginx-health { access_log off; return 200 "OK\n"; }
-}
-EOF
-        else
-                "${CAT:-cat}" > "${CONFIGDIR}/conf.d/default.conf" <<EOF
-server {
-    listen ${LISTEN_DIRECTIVE};
-    server_name ${SERVER_NAME};
-    root ${WEBROOT};
-    include ${CONFIGDIR}/snippets/app-routes.conf;
-    location = /nginx-health { access_log off; return 200 "OK\n"; }
-}
-EOF
-        fi
-
-        [ -f "${WEBROOT}/index.html" ] || "${PRINTF:-printf}" '<h1>%s Ready</h1>\n' "${NGINX_FLAVOR}" > "${WEBROOT}/index.html"
-        driver_configure_backend
-}
 
 apply_permissions() {
         "${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
