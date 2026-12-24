@@ -2,24 +2,24 @@
 #: Name:        InstallNginx.sh
 #: Purpose:     Modular NGINX & freenginx pluggable installer orchestrator
 #: Author:      Peter Winter
-#: Date:        23/12/2026
-#: Version:     1.4
+#: Date:        24/12/2026
+#: Version:     1.5
 set -eu
 umask 022
 
 if [ -r /home/homedir.dat ]; then
-        HOME="$("${CAT:-cat}" /home/homedir.dat)"
-        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+	HOME="$("${CAT:-cat}" /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 elif [ -r /home/buildhome.dat ]; then
-        HOME="$("${CAT:-cat}" /home/buildhome.dat)"
-        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+	HOME="$("${CAT:-cat}" /home/buildhome.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 else
-        HOME="/root"
+	HOME="/root"
 fi
 
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-        "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-        exit 0
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
 fi
 
 UNAME="${UNAME:-$(command -v uname 2>/dev/null || "${PRINTF:-printf}" '/bin/uname')}"
@@ -28,8 +28,7 @@ GROUPADD="${GROUPADD:-$(command -v groupadd 2>/dev/null || "${PRINTF:-printf}" '
 USERADD="${USERADD:-$(command -v useradd 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/useradd')}"
 JOURNALCTL="${JOURNALCTL:-$(command -v journalctl 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/journalctl')}"
 NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
-
-RUN_SERVICE_COMMAND="${RUN_SERVICE_COMMAND:-${HOME}/helpers/RunServiceCommand.sh}"
+RUN_SERVICE_COMMAND="${RUN_SERVICE_COMMAND:-${HOME}/utilities/software/RunServiceCommand.sh}"
 
 NGINX_FLAVOR="nginx"
 DRIVER="nala"
@@ -44,10 +43,9 @@ SSL_CERT=""
 SSL_KEY=""
 SERVER_NAME="_"
 
-
-
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/nginx/drivers}"
 APP_DIR="${APP_DIR:-${HOME}/installation/nginx/apps}"
+TEMPLATE_DIR="${TEMPLATE_DIR:-${HOME}/installation/nginx/templates}"
 WEBROOT="/var/www/html"
 LOGDIR="/var/log/nginx"
 CONFIGDIR="/etc/nginx"
@@ -58,11 +56,11 @@ ARCH=""
 NGINX_BIN="/usr/sbin/nginx"
 
 usage() {
-        "${CAT:-cat}" <<EOF
+	"${CAT:-cat}" <<EOF
 Usage: $0 [--flavour nginx|freenginx] [--driver nala|source] [--app NAME] [OPTIONS]
-  --flavour FLAVOR         nginx or freenginx (default: nginx)
+  --flavour FLAVOR        nginx or freenginx (default: nginx)
   --driver DRIVER         nala or source (default: nala for nginx, source for freenginx)
-  --webroot WEBROOT       webroot of the application (for example: /var/www/html/joomla)             
+  --webroot WEBROOT       webroot of the application (for example: /var/www/html/joomla)
   --app NAME              App template in apps/ (e.g. static, joomla, wordpress, drupal, moodle)
   --php-socket PATH       PHP-FPM Unix socket (auto-detected if omitted for PHP apps)
   --version VERSION       Version number (required for source)
@@ -79,93 +77,100 @@ EOF
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
 cleanup() { [ -n "${TMP:-}" ] && [ -d "${TMP}" ] && "${RM:-rm}" -rf "${TMP}"; }
+
 validate_arguments() {
-        while [ "$#" -gt 0 ]
-        do
-                case "$1" in
-                        --flavour)       [ "$#" -ge 2 ] || die "Missing flavour"; NGINX_FLAVOR="$2"; shift 2 ;;
-                        --driver)       [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
-                        --webroot)      [ "$#" -ge 2 ] || die "Missing webroot"; WEBROOT="$2"; shift 2 ;;
-                        --app)          [ "$#" -ge 2 ] || die "Missing app"; NGINX_APP="$2"; shift 2 ;;
-                        --php-socket)   [ "$#" -ge 2 ] || die "Missing php-socket"; PHP_SOCKET="$2"; shift 2 ;;
-                        --version)      [ "$#" -ge 2 ] || die "Missing version"; NGINX_VERSION="$2"; shift 2 ;;
-                        --branch)       [ "$#" -ge 2 ] || die "Missing branch"; NGINX_BRANCH="$2"; shift 2 ;;
-                        --port)         [ "$#" -ge 2 ] || die "Missing port"; NGINX_PORT="$2"; shift 2 ;;
-                        --bind-address) [ "$#" -ge 2 ] || die "Missing bind-address"; BIND_ADDRESS="$2"; shift 2 ;;
-                        --user)         [ "$#" -ge 2 ] || die "Missing user"; NGINX_USER="$2"; shift 2 ;;
-                        --server-name)  [ "$#" -ge 2 ] || die "Missing server-name"; SERVER_NAME="$2"; shift 2 ;;
-                        --ssl-cert)     [ "$#" -ge 2 ] || die "Missing ssl-cert"; SSL_CERT="$2"; shift 2 ;;
-                        --ssl-key)      [ "$#" -ge 2 ] || die "Missing ssl-key"; SSL_KEY="$2"; shift 2 ;;
-                        -h|--help)      usage; exit 0 ;;
-                        *)              usage >&2; die "Unknown argument: $1" ;;
-                esac
-        done
+	while [ "$#" -gt 0 ]
+	do
+		case "$1" in
+			--flavour)      [ "$#" -ge 2 ] || die "Missing flavour"; NGINX_FLAVOR="$2"; shift 2 ;;
+			--driver)       [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
+			--webroot)      [ "$#" -ge 2 ] || die "Missing webroot"; WEBROOT="$2"; shift 2 ;;
+			--app)          [ "$#" -ge 2 ] || die "Missing app"; NGINX_APP="$2"; shift 2 ;;
+			--php-socket)   [ "$#" -ge 2 ] || die "Missing php-socket"; PHP_SOCKET="$2"; shift 2 ;;
+			--version)      [ "$#" -ge 2 ] || die "Missing version"; NGINX_VERSION="$2"; shift 2 ;;
+			--branch)       [ "$#" -ge 2 ] || die "Missing branch"; NGINX_BRANCH="$2"; shift 2 ;;
+			--port)         [ "$#" -ge 2 ] || die "Missing port"; NGINX_PORT="$2"; shift 2 ;;
+			--bind-address) [ "$#" -ge 2 ] || die "Missing bind-address"; BIND_ADDRESS="$2"; shift 2 ;;
+			--user)         [ "$#" -ge 2 ] || die "Missing user"; NGINX_USER="$2"; shift 2 ;;
+			--server-name)  [ "$#" -ge 2 ] || die "Missing server-name"; SERVER_NAME="$2"; shift 2 ;;
+			--ssl-cert)     [ "$#" -ge 2 ] || die "Missing ssl-cert"; SSL_CERT="$2"; shift 2 ;;
+			--ssl-key)      [ "$#" -ge 2 ] || die "Missing ssl-key"; SSL_KEY="$2"; shift 2 ;;
+			-h|--help)      usage; exit 0 ;;
+			*)              usage >&2; die "Unknown argument: $1" ;;
+		esac
+	done
 
-        case "${NGINX_FLAVOR}" in nginx|freenginx) ;; *) die "Unsupported flavour: ${NGINX_FLAVOR}" ;; esac
-        case "${DRIVER}" in nala|source) ;; *) die "Unsupported driver: ${DRIVER} (expected: nala, source)" ;; esac
-        [ "${NGINX_FLAVOR}" = "freenginx" ] && [ "${DRIVER}" != "source" ] && die "freenginx requires explicit --driver source"
-        case "${NGINX_BRANCH}" in mainline|stable) ;; *) die "Unsupported branch: ${NGINX_BRANCH}" ;; esac
+	case "${NGINX_FLAVOR}" in nginx|freenginx) ;; *) die "Unsupported flavour: ${NGINX_FLAVOR}" ;; esac
+	case "${DRIVER}" in nala|source) ;; *) die "Unsupported driver: ${DRIVER} (expected: nala, source)" ;; esac
+	[ "${NGINX_FLAVOR}" = "freenginx" ] && [ "${DRIVER}" != "source" ] && die "freenginx requires explicit --driver source"
+	case "${NGINX_BRANCH}" in mainline|stable) ;; *) die "Unsupported branch: ${NGINX_BRANCH}" ;; esac
 
-        case "${NGINX_APP}" in *[!a-zA-Z0-9_-]*|"") die "Invalid app name: ${NGINX_APP}" ;; esac
-        APP_TEMPLATE="${APP_DIR}/${NGINX_APP}.conf"
-        [ -r "${APP_TEMPLATE}" ] || die "Unsupported app profile: ${NGINX_APP} (missing ${APP_TEMPLATE})"
+	case "${NGINX_APP}" in *[!a-zA-Z0-9_-]*|"") die "Invalid app name: ${NGINX_APP}" ;; esac
+	APP_TEMPLATE="${APP_DIR}/${NGINX_APP}.conf"
+	[ -r "${APP_TEMPLATE}" ] || die "Unsupported app profile: ${NGINX_APP} (missing ${APP_TEMPLATE})"
 
-        if [ -n "${NGINX_VERSION}" ]; then
-                case "${NGINX_VERSION}" in *[!0-9.]*|.*|*.|*..*) die "Invalid version: ${NGINX_VERSION}" ;; esac
-        fi
-        case "${NGINX_PORT}" in ""|*[!0-9]*|0*) die "Invalid port: ${NGINX_PORT}" ;; esac
-        [ "${#NGINX_PORT}" -gt 5 ] || [ "${NGINX_PORT}" -gt 65535 ] && die "Port out of range"
+	for TPL in nginx.conf.tpl ssl-quic-hardened.conf headers-more.conf headers-standard.conf vhost-http.conf.tpl vhost-https.conf.tpl
+	do
+		[ -r "${TEMPLATE_DIR}/${TPL}" ] || die "Missing template file: ${TEMPLATE_DIR}/${TPL}"
+	done
 
-        if [ -n "${SSL_CERT}" ] || [ -n "${SSL_KEY}" ]; then
-                [ -r "${SSL_CERT}" ] || die "Unreadable SSL cert: ${SSL_CERT}"
-                [ -r "${SSL_KEY}" ] || die "Unreadable SSL key: ${SSL_KEY}"
-        fi
+	if [ -n "${NGINX_VERSION}" ]; then
+		case "${NGINX_VERSION}" in *[!0-9.]*|.*|*.|*..*) die "Invalid version: ${NGINX_VERSION}" ;; esac
+	fi
+	case "${NGINX_PORT}" in ""|*[!0-9]*|0*) die "Invalid port: ${NGINX_PORT}" ;; esac
+	[ "${#NGINX_PORT}" -gt 5 ] || [ "${NGINX_PORT}" -gt 65535 ] && die "Port out of range"
 
-        if [ "${NGINX_APP}" != "static" ] && [ -z "${PHP_SOCKET}" ]; then
-                for SOCK in /run/php/php*-fpm.sock; do
-                        [ -S "${SOCK}" ] && PHP_SOCKET="${SOCK}"
-                done
-                [ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php8.3-fpm.sock"
-        fi
+	if [ -n "${SSL_CERT}" ] || [ -n "${SSL_KEY}" ]; then
+		[ -n "${SSL_CERT}" ] && [ -n "${SSL_KEY}" ] || die "Both --ssl-cert and --ssl-key must be provided together"
+		[ -r "${SSL_CERT}" ] || die "Unreadable SSL cert: ${SSL_CERT}"
+		[ -r "${SSL_KEY}" ] || die "Unreadable SSL key: ${SSL_KEY}"
+	fi
+
+	if [ "${NGINX_APP}" != "static" ] && [ -z "${PHP_SOCKET}" ]; then
+		for SOCK in /run/php/php*-fpm.sock; do
+			[ -S "${SOCK}" ] && PHP_SOCKET="${SOCK}"
+		done
+		[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php8.3-fpm.sock"
+	fi
 }
-
 check_environment() {
-        [ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
-        ARCH="$("${UNAME}" -m)"
-        case "${ARCH}" in x86_64|aarch64) ;; *) die "Unsupported architecture: ${ARCH}" ;; esac
+	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
+	ARCH="$("${UNAME}" -m)"
+	case "${ARCH}" in x86_64|aarch64) ;; *) die "Unsupported architecture: ${ARCH}" ;; esac
 
-        DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
-        [ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
-
-        REQUIRED_PACKAGES="$("${GREP:-grep}" '^#: Requires:' "${DRIVER_FILE}" 2>/dev/null | "${SED:-sed}" -e 's/^#: Requires:[[:space:]]*//' | "${TR:-tr}" '\n' ' ' || true)"
-        if [ -n "${REQUIRED_PACKAGES}" ]; then
-                NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
-                [ -x "${NALA_WRAPPER}" ] || die "Missing nala_wrapper.sh: ${NALA_WRAPPER}"
-                log "Installing prerequisites: ${REQUIRED_PACKAGES}"
-                "${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Prerequisite install failed"
-        fi
-        . "${DRIVER_FILE}"
-}
-
-check_dependencies() {
-        for CMD in "${GREP:-grep}" "${AWK:-awk}" "${SED:-sed}" "${FIND:-find}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${LN:-ln}" "${RM:-rm}" "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${GROUPADD}" "${USERADD}" "${JOURNALCTL}" "${NPROC}"
-        do
-                command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
-        done
-        driver_check_dependencies
+	DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
+	[ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
+	. "${DRIVER_FILE}"
 }
 
 check_existing_installation() {
-        log "Checking existing installations (flavour: ${NGINX_FLAVOR}, driver: ${DRIVER})"
-        "${RUN_SERVICE_COMMAND}" is-active --quiet nginx.service 2>/dev/null && die "NGINX service already running."
-        [ ! -f "${CONFIG_FILE}" ] || [ -L "${CONFIG_FILE}" ] || die "Existing config: ${CONFIG_FILE}"
-        driver_check_existing
+	log "Checking existing installations (flavour: ${NGINX_FLAVOR}, driver: ${DRIVER})"
+	[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
+	"${RUN_SERVICE_COMMAND}" nginx is-active >/dev/null 2>&1 && die "NGINX service already running."
+	[ ! -f "${CONFIG_FILE}" ] || [ -L "${CONFIG_FILE}" ] || die "Existing config: ${CONFIG_FILE}"
+	driver_check_existing
+}
+
+check_dependencies() {
+	REQUIRED_PACKAGES="$("${GREP:-grep}" '^#: Requires:' "${DRIVER_FILE}" 2>/dev/null | "${SED:-sed}" -e 's/^#: Requires:[[:space:]]*//' | "${TR:-tr}" '\n' ' ' || true)"
+	if [ -n "${REQUIRED_PACKAGES}" ]; then
+		NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
+		[ -x "${NALA_WRAPPER}" ] || die "Missing nala_wrapper.sh: ${NALA_WRAPPER}"
+		log "Installing prerequisites: ${REQUIRED_PACKAGES}"
+		"${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Prerequisite install failed"
+	fi
+
+	for CMD in "${GREP:-grep}" "${AWK:-awk}" "${SED:-sed}" "${FIND:-find}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${LN:-ln}" "${RM:-rm}" "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${GROUPADD}" "${USERADD}" "${JOURNALCTL}" "${NPROC}"
+	do
+		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
+	done
+	driver_check_dependencies
 }
 
 prepare_environment() {
-        "${MKDIR:-mkdir}" -p "${TMP}" && "${CHMOD:-chmod}" 700 "${TMP}"
-        "${GETENT}" group "${NGINX_USER}" >/dev/null 2>&1 || "${GROUPADD}" --system "${NGINX_USER}"
-        "${ID:-id}" "${NGINX_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${NGINX_USER}" --home-dir /nonexistent --shell /usr/sbin/nologin "${NGINX_USER}"
+	"${MKDIR:-mkdir}" -p "${TMP}" && "${CHMOD:-chmod}" 700 "${TMP}"
+	"${GETENT}" group "${NGINX_USER}" >/dev/null 2>&1 || "${GROUPADD}" --system "${NGINX_USER}"
+	"${ID:-id}" "${NGINX_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${NGINX_USER}" --home-dir /nonexistent --shell /usr/sbin/nologin "${NGINX_USER}"
 }
 
 render_template() {
@@ -230,35 +235,33 @@ configure_software() {
 	[ -f "${WEBROOT}/index.html" ] || "${PRINTF:-printf}" '<h1>%s Ready</h1>\n' "${NGINX_FLAVOR}" > "${WEBROOT}/index.html"
 	driver_configure_backend
 }
-
-
 apply_permissions() {
-        "${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
-        "${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets"
-        "${CHMOD:-chmod}" 644 "${CONFIG_FILE}" "${CONFIGDIR}/conf.d/default.conf" "${CONFIGDIR}/snippets/"*.conf
-        "${CHOWN:-chown}" -R "${NGINX_USER}:${NGINX_USER}" "${LOGDIR}" /var/cache/nginx "${WEBROOT}"
-        "${CHMOD:-chmod}" 750 "${LOGDIR}" && "${CHMOD:-chmod}" 755 "${WEBROOT}"
+	"${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
+	"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets"
+	"${CHMOD:-chmod}" 644 "${CONFIG_FILE}" "${CONFIGDIR}/conf.d/default.conf" "${CONFIGDIR}/snippets/"*.conf
+	"${CHOWN:-chown}" -R "${NGINX_USER}:${NGINX_USER}" "${LOGDIR}" /var/cache/nginx "${WEBROOT}"
+	"${CHMOD:-chmod}" 750 "${LOGDIR}" && "${CHMOD:-chmod}" 755 "${WEBROOT}"
 }
 
 register_services() {
-        driver_register_services
-        "${RUN_SERVICE_COMMAND}"  daemon-reload
-        "${RUN_SERVICE_COMMAND}"  enable nginx.service || die "Failed to enable nginx service."
+	driver_register_services
+	"${SYSTEMCTL:-systemctl}" daemon-reload
+	"${RUN_SERVICE_COMMAND}" nginx enable || die "Failed to enable nginx service."
 }
 
 activate_services() {
-        "${NGINX_BIN}" -t || die "Configuration syntax check failed."
-        if ! "${RUN_SERVICE_COMMAND}" restart nginx.service; then
-                "${JOURNALCTL}" -u nginx.service -n 50 --no-pager >&2 || true
-                [ -f "${LOGDIR}/error.log" ] && "${CAT:-cat}" "${LOGDIR}/error.log" >&2
-                die "${NGINX_FLAVOR} failed to start."
-        fi
+	"${NGINX_BIN}" -t || die "Configuration syntax check failed."
+	if ! "${RUN_SERVICE_COMMAND}" nginx restart; then
+		"${JOURNALCTL}" -u nginx.service -n 50 --no-pager >&2 || true
+		[ -f "${LOGDIR}/error.log" ] && "${CAT:-cat}" "${LOGDIR}/error.log" >&2
+		die "${NGINX_FLAVOR} failed to start."
+	fi
 }
 
 verify_installation() {
-        "${NGINX_BIN}" -v
-        "${RUN_SERVICE_COMMAND}" is-active --quiet nginx.service || die "nginx service is not active."
-        "${PRINTF:-printf}" "%s (%s/%s) ready on %s:%s\n" "${NGINX_FLAVOR}" "${DRIVER}" "${NGINX_APP}" "${BIND_ADDRESS}" "${NGINX_PORT}"
+	"${NGINX_BIN}" -v
+	"${RUN_SERVICE_COMMAND}" nginx is-active >/dev/null 2>&1 || die "nginx service is not active."
+	"${PRINTF:-printf}" "%s (%s/%s) ready on %s:%s\n" "${NGINX_FLAVOR}" "${DRIVER}" "${NGINX_APP}" "${BIND_ADDRESS}" "${NGINX_PORT}"
 }
 
 trap cleanup EXIT
@@ -267,6 +270,7 @@ trap 'exit 1' HUP INT TERM
 validate_arguments "$@"; check_environment; check_existing_installation; check_dependencies
 prepare_environment; driver_acquire_software; driver_install_software; configure_software
 apply_permissions; register_services; activate_services; verify_installation
+
 
 
 
