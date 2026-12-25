@@ -3,7 +3,7 @@
 #: Purpose:     Modular Lighttpd pluggable installer orchestrator
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     1.5
+#: Version:     1.6
 set -eu
 umask 022
 
@@ -121,10 +121,13 @@ validate_arguments() {
 	fi
 
 	if [ "${LIGHTTPD_APP}" != "static" ] && [ -z "${PHP_SOCKET}" ]; then
-		for SOCK in /run/php/php*-fpm.sock; do
-			[ -S "${SOCK}" ] && PHP_SOCKET="${SOCK}"
+		for SOCK in /run/php/php[0-9]*-fpm.sock /run/php/php-fpm.sock; do
+			if [ -S "${SOCK}" ]; then
+				PHP_SOCKET="${SOCK}"
+				break
+			fi
 		done
-		[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php8.3-fpm.sock"
+		[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php-fpm.sock"
 	fi
 }
 check_environment() {
@@ -186,7 +189,6 @@ render_template() {
 		"${SRC_TPL}" > "${DEST_CONF}"
 }
 
-
 configure_software() {
 	log "Writing shared Lighttpd configuration (app: ${LIGHTTPD_APP})"
 	"${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/snippets" "${WEBROOT}" "${LOGDIR}" /var/cache/lighttpd/uploads /var/run/lighttpd
@@ -198,7 +200,6 @@ configure_software() {
 		BIND_DIRECTIVE="server.bind = \"${BIND_ADDRESS}\"\nserver.port = ${LIGHTTPD_PORT}"
 	fi
 
-	# Build Lighttpd regex host condition if specific domain(s) provided, otherwise match all
 	if [ "${SERVER_NAME}" = "_" ] || [ -z "${SERVER_NAME}" ]; then
 		HOST_CONDITION='=~ ".*"'
 	else
