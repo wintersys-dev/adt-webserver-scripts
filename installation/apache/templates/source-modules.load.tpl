@@ -1,0 +1,16 @@
+LoadModule mpm_event_module __APACHE_CURRENT_LINK__/modules/mod_mpm_event.so
+LoadModule authz_core_module __APACHE_CURRENT_LINK__/modules/mod_authz_core.so
+LoadModule authz_host_module __APACHE_CURRENT_LINK__/modules/mod_authz_host.so
+LoadModule dir_module __APACHE_CURRENT_LINK__/modules/mod_dir.so
+LoadModule mime_module __APACHE_CURRENT_LINK__/modules/mod_mime.so
+LoadModule log_config_module __APACHE_CURRENT_LINK__/modules/mod_log_config.so
+LoadModule unixd_module __APACHE_CURRENT_LINK__/modules/mod_unixd.so
+LoadModule alias_module __APACHE_CURRENT_LINK__/modules/mod_alias.so
+LoadModule rewrite_module __APACHE_CURRENT_LINK__/modules/mod_rewrite.so
+LoadModule headers_module __APACHE_CURRENT_LINK__/modules/mod_headers.so
+LoadModule setenvif_module __APACHE_CURRENT_LINK__/modules/mod_setenvif.so
+LoadModule ssl_module __APACHE_CURRENT_LINK__/modules/mod_ssl.so
+LoadModule socache_shmcb_module __APACHE_CURRENT_LINK__/modules/mod_socache_shmcb.so
+LoadModule http2_module __APACHE_CURRENT_LINK__/modules/mod_http2.so
+LoadModule proxy_module __APACHE_CURRENT_LINK__/modules/mod_proxy.so
+LoadModule proxy_fcgi_module __APACHE_CURRENT_LINK__/modules/mod_proxy_fcgi.so
