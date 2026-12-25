@@ -1,5 +1,5 @@
 # PHP Runtime & Extension Defaults
-PHP_VERSION=8.5
+PHP_VERSION=auto
 PHP_CORE_EXTENSIONS=cli,common,mysql,mbstring,curl,xml,zip,bcmath
 PHP_EXTENSIONS=gd,intl,soap
 PHP_LISTEN=/run/php/php-fpm.sock
@@ -7,17 +7,61 @@ PHP_USER=www-data
 PHP_GROUP=www-data
 PHP_WORKER_MB=64
 
-# PHP.ini Directives (applied to CLI & FPM)
+# General Limits & Locale
 ini.memory_limit=256M
+ini.max_execution_time=120
+ini.max_input_time=60
+ini.max_input_vars=5000
 ini.upload_max_filesize=64M
 ini.post_max_size=64M
-ini.max_execution_time=120
-ini.date.timezone=UTC
-ini.opcache.enable=1
-ini.opcache.memory_consumption=auto
+ini.default_charset=UTF-8
+ini.date.timezone=Europe/London
 
-# PHP-FPM Pool Directives
+# Security & Information Disclosure Hardening
+ini.expose_php=Off
+ini.display_errors=Off
+ini.display_startup_errors=Off
+ini.log_errors=On
+ini.allow_url_fopen=On
+ini.allow_url_include=Off
+ini.cgi.fix_pathinfo=0
+ini.disable_functions=exec,passthru,shell_exec,system,proc_open,popen,parse_ini_file,show_source
+
+# Session Hardening
+ini.session.use_strict_mode=1
+ini.session.use_only_cookies=1
+ini.session.cookie_httponly=1
+ini.session.cookie_secure=1
+ini.session.cookie_samesite=Lax
+ini.session.sid_length=48
+ini.session.sid_bits_per_character=6
+
+# OPcache & JIT Performance Tuning
+ini.opcache.enable=1
+ini.opcache.enable_cli=0
+ini.opcache.memory_consumption=auto
+ini.opcache.interned_strings_buffer=16
+ini.opcache.max_accelerated_files=20000
+ini.opcache.validate_timestamps=1
+ini.opcache.revalidate_freq=2
+ini.opcache.save_comments=1
+ini.opcache.fast_shutdown=1
+ini.opcache.jit=tracing
+ini.opcache.jit_buffer_size=64M
+
+# Realpath Cache (Speeds up PSR-4 / CMS Autoloaders)
+ini.realpath_cache_size=4096K
+ini.realpath_cache_ttl=600
+
+# PHP-FPM Process Manager & Hardening
 fpm.pm=dynamic
 fpm.pm.max_children=auto
 fpm.pm.max_requests=500
+fpm.pm.process_idle_timeout=10s
+fpm.request_terminate_timeout=120s
+fpm.listen.mode=0660
+fpm.security.limit_extensions=.php
+fpm.catch_workers_output=yes
+fpm.decorate_workers_output=no
+
 
