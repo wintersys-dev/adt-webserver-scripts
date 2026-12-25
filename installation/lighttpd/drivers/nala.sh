@@ -3,7 +3,7 @@
 #: Purpose:     APT/Nala installation driver for Lighttpd
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     1.0
+#: Version:     1.1
 #: Requires:    ca-certificates curl gnupg lsb-release
 
 driver_check_dependencies() {
@@ -45,4 +45,5 @@ ExecStart=/usr/sbin/lighttpd -D -f /etc/lighttpd/lighttpd.conf
 EOF
 	"${CHMOD:-chmod}" 644 /etc/systemd/system/lighttpd.service.d/override.conf
 }
+
 
