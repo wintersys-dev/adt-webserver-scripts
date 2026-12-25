@@ -1,3 +1,5 @@
+Define APACHE_RUN_DIR /run/apache2
+Define APACHE_LOG_DIR __LOGDIR__
 ServerRoot "__CONFIGDIR__"
 ServerName __PRIMARY_SERVER_NAME__
 PidFile /run/apache2/apache2.pid
