@@ -2,8 +2,8 @@
 #: Name:        InstallApplicationLanguage.sh
 #: Purpose:     Wintersys Agile Deployment Toolkit script (InstallApplicationLanguage.sh).
 #: Author:      Peter Winter
-#: Date:        16/12/2026
-#: Version:     1.0
+#: Date:        25/12/2026
+#: Version:     2.0
 #:
 #: Usage:       InstallApplicationLanguage.sh [options]
 #:              InstallApplicationLanguage.sh [-h|--help]
@@ -21,28 +21,52 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -e
+set -eu
+
 if [ -r /home/homedir.dat ]
 then
-        HOME="$(cat /home/homedir.dat)"
-        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+	HOME="$("${CAT:-cat}" /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+elif [ -r /home/buildhome.dat ]
+then
+	HOME="$("${CAT:-cat}" /home/buildhome.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+else
+	HOME="/root"
+fi
 
-        if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-        then
-                "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-                exit 0
-        fi
-
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
 fi
 
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 install_application_language_script="${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh"
 
 if [ "$("${check_config_value_script}" APPLICATIONLANGUAGE:PHP)" = "1" ]
 then
-        ${HOME}/installation/php/InstallPHP.sh --driver nala --version auto --extensions "apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap" --listen /run/php/php-fpm.sock  
-        #${HOME}/installation/php/InstallPHP.sh --driver source --version 8.4.5
+	PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION' 2>/dev/null || true)"
+	[ -n "${PHP_VERSION}" ] || PHP_VERSION="auto"
 
+	BASE_EXTENSIONS="apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
+	APP_MODULES=""
+	if [ -r "${HOME}/runtime/application.dat" ]
+	then
+		APP_MODULES="$("${GREP:-grep}" "^PHP_MODULES:" "${HOME}/runtime/application.dat" 2>/dev/null | "${SED:-sed}" -e 's/^PHP_MODULES://g' -e 's/:/,/g' || true)"
+	fi
+
+	ALL_EXTENSIONS="${BASE_EXTENSIONS}"
+	[ -n "${APP_MODULES}" ] && ALL_EXTENSIONS="${ALL_EXTENSIONS},${APP_MODULES}"
+
+	"${HOME}/installation/php/InstallPHP.sh" \
+		--driver nala \
+		--version "${PHP_VERSION}" \
+		--extensions "${ALL_EXTENSIONS}" \
+		--listen /run/php/php-fpm.sock
 fi
 
-"${TOUCH}" "${install_application_language_script}"
+#"${MKDIR:-mkdir}" -p "$("${DIRNAME:-dirname}" "${install_application_language_script}")"
+"${TOUCH:-touch}" "${install_application_language_script}"
+
