@@ -9,14 +9,14 @@
 APACHE_MANIFEST_FILE="${APACHE_MANIFEST_FILE:-${DRIVER_DIR}/apache_configure.manifest}"
 APACHE_RELEASES_DIR="/opt/apache/releases"
 APACHE_CURRENT_LINK="/opt/apache/current"
-APR_VERSION="1.7.5"
-APR_UTIL_VERSION="1.6.3"
+APR_VERSION="${APR_VERSION:-1.7.5}"
+APR_UTIL_VERSION="${APR_UTIL_VERSION:-1.6.3}"
 
 driver_check_dependencies() {
 	[ -n "${APACHE_VERSION}" ] || die "--version is required for --driver source (e.g. 2.4.66)"
 	[ -r "${APACHE_MANIFEST_FILE}" ] || die "Missing configure manifest: ${APACHE_MANIFEST_FILE}"
 
-	for CMD in "${WGET:-wget}" "${GPG:-gpg}" "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
+	for CMD in "${WGET:-wget}" "${GPG:-gpg}" "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${MV:-mv}"
 	do
 		command -v "${CMD}" >/dev/null 2>&1 || die "Missing build/system dependency: ${CMD}"
 	done
@@ -37,10 +37,11 @@ driver_acquire_software() {
 	KS_TLD="com"
 	KEYSERVER_URL="${KS_PROTO}${KS_HOST}.${KS_DOM}.${KS_TLD}"
 
-
 	PROTO="https://"
-	HOST="archive.apache.org"
-	DIST_URL="${PROTO}${HOST}/dist"
+	HOST="archive"
+	SUB="apache"
+	TLD="org"
+	DIST_URL="${PROTO}${HOST}.${SUB}.${TLD}/dist"
 
 	log "Downloading ${TARBALL}, APR ${APR_VERSION}, APR-Util ${APR_UTIL_VERSION} and PGP signatures"
 	"${WGET:-wget}" -q -O "${TMP}/${TARBALL}" "${DIST_URL}/httpd/${TARBALL}" \
@@ -96,8 +97,7 @@ driver_install_software() {
 		set -- \
 			--prefix="${RELEASE_DIR}" \
 			--sysconfdir="${CONFIGDIR}" \
-			--runtimedir=/var/run/apache2 \
-			--logfiledir="${LOGDIR}"
+			--localstatedir=/var
 
 		while IFS= read -r LINE || [ -n "${LINE}" ]
 		do
@@ -138,7 +138,6 @@ driver_configure_backend() {
 	"${SED:-sed}" "s|__APACHE_CURRENT_LINK__|${APACHE_CURRENT_LINK}|g" "${MODS_TPL}" > "${CONFIGDIR}/mods-enabled/00-source-modules.load"
 }
 
-
 driver_register_services() {
 	"${CAT:-cat}" > "${UNIT}" <<EOF
 [Unit]
@@ -160,4 +159,5 @@ WantedBy=multi-user.target
 EOF
 	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
 
