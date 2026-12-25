@@ -8,7 +8,6 @@ server.modules = (
     "mod_fastcgi",
     "mod_openssl",
     "mod_accesslog",
-    "mod_dirlisting",
     "mod_staticfile"
 )
 
@@ -26,7 +25,6 @@ server.max-keep-alive-idle  = 5
 __BIND_DIRECTIVE__
 
 index-file.names            = ( "index.php", "index.html" )
-dir-listing.activate        = "disable"
 url.access-deny             = ( "~", ".inc", ".ht", ".git", ".env" )
 static-file.exclude-extensions = ( ".php", ".pl", ".fcgi" )
 
@@ -51,3 +49,4 @@ mimetype.assign = (
 )
 
 include "__CONFIGDIR__/conf-enabled/*.conf"
+
