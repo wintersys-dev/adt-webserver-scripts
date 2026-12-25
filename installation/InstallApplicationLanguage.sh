@@ -3,7 +3,7 @@
 #: Purpose:     Wintersys Agile Deployment Toolkit script (InstallApplicationLanguage.sh).
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     2.0
+#: Version:     2.1
 #:
 #: Usage:       InstallApplicationLanguage.sh [options]
 #:              InstallApplicationLanguage.sh [-h|--help]
@@ -48,6 +48,14 @@ install_application_language_script="${HOME}/runtime/installedsoftware/InstallAp
 
 if [ "$("${check_config_value_script}" APPLICATIONLANGUAGE:PHP)" = "1" ]
 then
+	LANG_CONF="${HOME}/installation/php/language.conf"
+	[ -r "${LANG_CONF}" ] || { "${PRINTF:-printf}" "ERROR: Missing language config: %s\n" "${LANG_CONF}" >&2; exit 1; }
+
+	INSTALL_CMD="$("${GREP:-grep}" -v '^[[:space:]]*#' "${LANG_CONF}" | "${GREP:-grep}" -v '^[[:space:]]*$' | "${HEAD:-head}" -n 1)"
+	[ -n "${INSTALL_CMD}" ] || { "${PRINTF:-printf}" "ERROR: No active command found in %s\n" "${LANG_CONF}" >&2; exit 1; }
+
+	EXPANDED_CMD="$("${PRINTF:-printf}" '%s' "${INSTALL_CMD}" | "${SED:-sed}" "s|\${HOME}|${HOME}|g; s|\$HOME|${HOME}|g")"
+
 	PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION' 2>/dev/null || true)"
 	[ -n "${PHP_VERSION}" ] || PHP_VERSION="auto"
 
@@ -61,23 +69,26 @@ then
 	ALL_EXTENSIONS="${BASE_EXTENSIONS}"
 	[ -n "${APP_MODULES}" ] && ALL_EXTENSIONS="${ALL_EXTENSIONS},${APP_MODULES}"
 
-	"${HOME}/installation/php/InstallPHP.sh" \
-		--driver nala \
-		--version "${PHP_VERSION}" \
-		--extensions "${ALL_EXTENSIONS}" \
-		--listen /run/php/php-fpm.sock
+	VERSION_ARG=""
+	case " ${EXPANDED_CMD} " in
+		*" --version "*) ;;
+		*) VERSION_ARG="--version ${PHP_VERSION}" ;;
+	esac
 
-    if [ "${PHP_VERSION}" = "auto" ] && [ -x "${store_config_value_script}" ]
-    then
-    	RESOLVED_PHP_VERSION="$(/usr/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || true)"
-        if [ -n "${RESOLVED_PHP_VERSION}" ]
-        then
-        	"${store_config_value_script}" "PHPVERSION" "${RESOLVED_PHP_VERSION}" 2>/dev/null 
-        fi
+	# shellcheck disable=SC2086
+	${EXPANDED_CMD} ${VERSION_ARG} --extensions "${ALL_EXTENSIONS}"
+
+	if [ "${PHP_VERSION}" = "auto" ] && [ -x "${store_config_value_script}" ]
+	then
+		RESOLVED_PHP_VERSION="$(/usr/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || true)"
+		if [ -n "${RESOLVED_PHP_VERSION}" ]
+		then
+			"${store_config_value_script}" "PHPVERSION" "${RESOLVED_PHP_VERSION}" 2>/dev/null || true
+		fi
 	fi
 fi
 
-
 "${MKDIR:-mkdir}" -p "$("${DIRNAME:-dirname}" "${install_application_language_script}")"
 "${TOUCH:-touch}" "${install_application_language_script}"
+
 
