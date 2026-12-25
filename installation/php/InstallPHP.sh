@@ -154,6 +154,7 @@ check_existing_installation() {
 	log "Checking existing installations (php: ${PHP_PREFIX}, driver: ${DRIVER})"
 	if [ "${BUILD_ONLY}" -eq 0 ]; then
 		[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
+		[ ! -f "/etc/php/${MAJOR_MINOR}/cli/conf.d/99-manifest.ini" ] || die "${PHP_PREFIX} is already configured."
 		driver_check_existing
 	fi
 }
