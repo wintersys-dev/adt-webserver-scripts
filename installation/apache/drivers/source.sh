@@ -147,7 +147,9 @@ Wants=network-online.target
 
 [Service]
 Type=forking
-PIDFile=/var/run/apache2/apache2.pid
+RuntimeDirectory=apache2
+RuntimeDirectoryMode=0755
+PIDFile=/run/apache2/apache2.pid
 ExecStartPre=${APACHECTL_BIN} -t
 ExecStart=${APACHECTL_BIN} -k start
 ExecReload=${APACHECTL_BIN} -k graceful
@@ -159,5 +161,6 @@ WantedBy=multi-user.target
 EOF
 	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
 
 
