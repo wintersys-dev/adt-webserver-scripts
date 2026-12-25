@@ -7,7 +7,7 @@ PHP_USER=www-data
 PHP_GROUP=www-data
 PHP_WORKER_MB=64
 
-# General Limits & Locale
+# Shared PHP.ini Directives (CLI & FPM)
 ini.memory_limit=256M
 ini.max_execution_time=120
 ini.max_input_time=60
@@ -16,25 +16,8 @@ ini.upload_max_filesize=64M
 ini.post_max_size=64M
 ini.default_charset=UTF-8
 ini.date.timezone=Europe/London
-
-# Security & Information Disclosure Hardening
-ini.expose_php=Off
-ini.display_errors=Off
-ini.display_startup_errors=Off
 ini.log_errors=On
-ini.allow_url_fopen=On
-ini.allow_url_include=Off
 ini.cgi.fix_pathinfo=0
-ini.disable_functions=exec,passthru,shell_exec,system,proc_open,popen,parse_ini_file,show_source
-
-# Session Hardening
-ini.session.use_strict_mode=1
-ini.session.use_only_cookies=1
-ini.session.cookie_httponly=1
-ini.session.cookie_secure=1
-ini.session.cookie_samesite=Lax
-ini.session.sid_length=48
-ini.session.sid_bits_per_character=6
 
 # OPcache & JIT Performance Tuning
 ini.opcache.enable=1
@@ -53,7 +36,7 @@ ini.opcache.jit_buffer_size=64M
 ini.realpath_cache_size=4096K
 ini.realpath_cache_ttl=600
 
-# PHP-FPM Process Manager & Hardening
+# PHP-FPM Process Manager & Web-Only Security Hardening
 fpm.pm=dynamic
 fpm.pm.max_children=auto
 fpm.pm.max_requests=500
@@ -63,5 +46,22 @@ fpm.listen.mode=0660
 fpm.security.limit_extensions=.php
 fpm.catch_workers_output=yes
 fpm.decorate_workers_output=no
+
+# Locked FPM-Only Security Restrictions (Unrestricted on CLI)
+fpm.php_admin_flag[expose_php]=off
+fpm.php_admin_flag[display_errors]=off
+fpm.php_admin_flag[display_startup_errors]=off
+fpm.php_admin_flag[log_errors]=on
+fpm.php_admin_flag[allow_url_fopen]=on
+fpm.php_admin_flag[allow_url_include]=off
+fpm.php_admin_value[disable_functions]=exec,passthru,shell_exec,system,proc_open,popen,parse_ini_file,show_source
+fpm.php_admin_flag[session.use_strict_mode]=on
+fpm.php_admin_flag[session.use_only_cookies]=on
+fpm.php_admin_flag[session.cookie_httponly]=on
+fpm.php_admin_flag[session.cookie_secure]=on
+fpm.php_admin_value[session.cookie_samesite]=Lax
+fpm.php_admin_value[session.sid_length]=48
+fpm.php_admin_value[session.sid_bits_per_character]=6
+
 
 
