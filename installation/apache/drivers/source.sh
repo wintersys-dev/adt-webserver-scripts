@@ -126,26 +126,12 @@ driver_install_software() {
 }
 
 driver_configure_backend() {
+	MODS_TPL="${TEMPLATE_DIR}/source-modules.load.tpl"
+	[ -r "${MODS_TPL}" ] || die "Missing Apache source modules template: ${MODS_TPL}"
 	"${MKDIR:-mkdir}" -p "${CONFIGDIR}/mods-enabled"
-	"${CAT:-cat}" > "${CONFIGDIR}/mods-enabled/00-source-modules.load" <<EOF
-LoadModule mpm_event_module ${APACHE_CURRENT_LINK}/modules/mod_mpm_event.so
-LoadModule authz_core_module ${APACHE_CURRENT_LINK}/modules/mod_authz_core.so
-LoadModule authz_host_module ${APACHE_CURRENT_LINK}/modules/mod_authz_host.so
-LoadModule dir_module ${APACHE_CURRENT_LINK}/modules/mod_dir.so
-LoadModule mime_module ${APACHE_CURRENT_LINK}/modules/mod_mime.so
-LoadModule log_config_module ${APACHE_CURRENT_LINK}/modules/mod_log_config.so
-LoadModule unixd_module ${APACHE_CURRENT_LINK}/modules/mod_unixd.so
-LoadModule alias_module ${APACHE_CURRENT_LINK}/modules/mod_alias.so
-LoadModule rewrite_module ${APACHE_CURRENT_LINK}/modules/mod_rewrite.so
-LoadModule headers_module ${APACHE_CURRENT_LINK}/modules/mod_headers.so
-LoadModule setenvif_module ${APACHE_CURRENT_LINK}/modules/mod_setenvif.so
-LoadModule ssl_module ${APACHE_CURRENT_LINK}/modules/mod_ssl.so
-LoadModule socache_shmcb_module ${APACHE_CURRENT_LINK}/modules/mod_socache_shmcb.so
-LoadModule http2_module ${APACHE_CURRENT_LINK}/modules/mod_http2.so
-LoadModule proxy_module ${APACHE_CURRENT_LINK}/modules/mod_proxy.so
-LoadModule proxy_fcgi_module ${APACHE_CURRENT_LINK}/modules/mod_proxy_fcgi.so
-EOF
+	"${SED:-sed}" "s|__APACHE_CURRENT_LINK__|${APACHE_CURRENT_LINK}|g" "${MODS_TPL}" > "${CONFIGDIR}/mods-enabled/00-source-modules.load"
 }
+
 
 driver_register_services() {
 	"${CAT:-cat}" > "${UNIT}" <<EOF
