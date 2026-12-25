@@ -207,6 +207,7 @@ render_template() {
 		-e "s${SEP}__SSL_CERT__${SEP}${SSL_CERT}${SEP}g" \
 		-e "s${SEP}__SSL_KEY__${SEP}${SSL_KEY}${SEP}g" \
 		-e "s${SEP}__PHP_SOCKET__${SEP}${PHP_SOCKET}${SEP}g" \
+		-e "s${SEP}__PHP_FASTCGI_TARGET__${SEP}${PHP_FASTCGI_TARGET}${SEP}g" \
 		"${SRC_TPL}" > "${DEST_CONF}"
 }
 
