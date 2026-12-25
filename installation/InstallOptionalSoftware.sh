@@ -52,6 +52,7 @@ then
 	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 	then
 		${HOME}/installation/InstallApplicationLanguage.sh
+		${HOME}/installation/InstallApplicationLanguageLibraries.sh
 	fi
 	${HOME}/installation/InstallWebserver.sh
 elif [ "`/usr/bin/hostname | /bin/grep "^rp-"`" != "" ]
@@ -62,6 +63,7 @@ then
 	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 	then
 		${HOME}/installation/InstallApplicationLanguage.sh
+		${HOME}/installation/InstallApplicationLanguageLibraries.sh
 	fi
 	${HOME}/installation/InstallAuthenticator.sh
 fi
