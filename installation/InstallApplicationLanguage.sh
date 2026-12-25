@@ -57,7 +57,9 @@ fi
 
 if [ "$("${check_config_value_script}" APPLICATIONLANGUAGE:PHP)" = "1" ]
 then
-	"${install_php_base_script}" ${BUILDOS}
+	${HOME}/installation/php/InstallPHP.sh --version 8.4 --extensions "gd,intl,soap,opcache,redis"
+	#${HOME}/installation/php/InstallPHP.sh --driver source --version 8.4.5
+
 fi
 
 if [ -f "${install_php_base_script_2}" ]
