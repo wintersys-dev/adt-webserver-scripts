@@ -305,10 +305,17 @@ configure_software() {
 
 register_services() {
 	[ "${CLI_ONLY}" -eq 0 ] || return 0
-	driver_register_services
-	"${SYSTEMCTL:-systemctl}" daemon-reload
-	"${RUN_SERVICE_COMMAND}" php-fpm enable || die "Failed to enable php-fpm service."
+	if [ "${DRIVER}" = "nala" ]; then
+		"${RUN_SERVICE_COMMAND}" "${PHP_PREFIX}-fpm" enable || die "Failed to enable ${PHP_PREFIX}-fpm service."
+		driver_register_services
+		"${SYSTEMCTL:-systemctl}" daemon-reload
+	else
+		driver_register_services
+		"${SYSTEMCTL:-systemctl}" daemon-reload
+		"${RUN_SERVICE_COMMAND}" php-fpm enable || die "Failed to enable php-fpm service."
+	fi
 }
+
 
 activate_services() {
 	[ "${CLI_ONLY}" -eq 0 ] || return 0
