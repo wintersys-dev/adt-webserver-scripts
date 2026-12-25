@@ -1,20 +1,20 @@
 #!/bin/sh
 #: Name:        source.sh
-#: Purpose:     Source compilation driver for Lighttpd (with PGP verification)
+#: Purpose:     Source compilation driver for Lighttpd (CMake + PGP verification)
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     1.0
-#: Requires:    build-essential wget xz-utils ca-certificates gnupg pkg-config libpcre2-dev zlib1g-dev libzstd-dev libbrotli-dev libssl-dev
+#: Version:     1.1
+#: Requires:    build-essential cmake ninja-build wget xz-utils ca-certificates gnupg pkg-config libpcre2-dev zlib1g-dev libzstd-dev libbrotli-dev libssl-dev
 
-LIGHTTPD_MANIFEST_FILE="${LIGHTTPD_MANIFEST_FILE:-${DRIVER_DIR}/lighttpd_configure.manifest}"
+LIGHTTPD_MANIFEST_FILE="${LIGHTTPD_MANIFEST_FILE:-${DRIVER_DIR}/lighttpd_cmake.manifest}"
 LIGHTTPD_RELEASES_DIR="/opt/lighttpd/releases"
 LIGHTTPD_CURRENT_LINK="/opt/lighttpd/current"
 
 driver_check_dependencies() {
-	[ -n "${LIGHTTPD_VERSION}" ] || die "--version is required for --driver source (e.g. 1.4.82)"
-	[ -r "${LIGHTTPD_MANIFEST_FILE}" ] || die "Missing configure manifest: ${LIGHTTPD_MANIFEST_FILE}"
+	[ -n "${LIGHTTPD_VERSION}" ] || die "--version is required for --driver source (e.g. 1.4.85)"
+	[ -r "${LIGHTTPD_MANIFEST_FILE}" ] || die "Missing CMake manifest: ${LIGHTTPD_MANIFEST_FILE}"
 
-	for CMD in "${WGET:-wget}" "${GPG:-gpg}" "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
+	for CMD in "${WGET:-wget}" "${GPG:-gpg}" cmake "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
 	do
 		command -v "${CMD}" >/dev/null 2>&1 || die "Missing build/system dependency: ${CMD}"
 	done
@@ -69,40 +69,31 @@ driver_install_software() {
 	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 
 	RELEASE_DIR="${LIGHTTPD_RELEASES_DIR}/lighttpd-${LIGHTTPD_VERSION}"
+	BUILD_DIR="${SRC_DIR}/cmake-build"
 	BUILD_LOG="${TMP}/lighttpd-build.log"
-	"${MKDIR:-mkdir}" -p "${RELEASE_DIR}"
+	"${MKDIR:-mkdir}" -p "${RELEASE_DIR}" "${BUILD_DIR}"
 
 	BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
 
 	log "Configuring and compiling Lighttpd ${LIGHTTPD_VERSION} using ${LIGHTTPD_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
 	if ! (
-		cd "${SRC_DIR}" || exit 1
+		cd "${BUILD_DIR}" || exit 1
 		set -- \
-			--prefix="${RELEASE_DIR}" \
-			--sbindir="${RELEASE_DIR}/sbin" \
-			--libdir="${RELEASE_DIR}/lib" \
-			--sysconfdir="${CONFIGDIR}"
+			-DCMAKE_INSTALL_PREFIX="${RELEASE_DIR}" \
+			-DCMAKE_INSTALL_SBINDIR=sbin \
+			-DCMAKE_INSTALL_LIBDIR=lib \
+			-DCMAKE_BUILD_TYPE=Release
 
 		while IFS= read -r LINE || [ -n "${LINE}" ]
 		do
 			LINE="$("${PRINTF:-printf}" '%s' "${LINE}" | "${SED:-sed}" -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
 			[ -n "${LINE}" ] || continue
-			case "${LINE}" in
-				CFLAGS=*|LDFLAGS=*)
-					KEY="${LINE%%=*}"
-					VAL="${LINE#*=}"
-					VAL="$("${PRINTF:-printf}" '%s' "${VAL}" | "${SED:-sed}" -e "s/^['\"]//" -e "s/['\"]$//")"
-					set -- "$@" "${KEY}=${VAL}"
-					;;
-				*)
-					eval "set -- \"\$@\" ${LINE}"
-					;;
-			esac
+			eval "set -- \"\$@\" ${LINE}"
 		done < "${LIGHTTPD_MANIFEST_FILE}"
 
-		./configure "$@" >"${BUILD_LOG}" 2>&1 || exit 1
-		"${MAKE:-make}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
-		"${MAKE:-make}" install >>"${BUILD_LOG}" 2>&1 || exit 1
+		cmake "${SRC_DIR}" "$@" >"${BUILD_LOG}" 2>&1 || exit 1
+		cmake --build . --parallel "${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
+		cmake --install . >>"${BUILD_LOG}" 2>&1 || exit 1
 	)
 	then
 		"${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
@@ -127,7 +118,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-PIDFile=/var/run/lighttpd/lighttpd.pid
+PIDFile=/run/lighttpd/lighttpd.pid
 ExecStartPre=${LIGHTTPD_BIN} -tt -f ${CONFIG_FILE}
 ExecStart=${LIGHTTPD_BIN} -D -f ${CONFIG_FILE}
 ExecReload=/bin/kill -USR1 \$MAINPID
@@ -138,4 +129,5 @@ WantedBy=multi-user.target
 EOF
 	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
 
