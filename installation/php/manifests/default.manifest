@@ -1,12 +1,11 @@
 # PHP Runtime & Extension Defaults
-PHP_VERSION=8.3
+PHP_VERSION=8.5
 PHP_CORE_EXTENSIONS=cli,common,mysql,mbstring,curl,xml,zip,bcmath
 PHP_EXTENSIONS=gd,intl,soap,opcache
 PHP_LISTEN=/run/php/php-fpm.sock
 PHP_USER=www-data
 PHP_GROUP=www-data
 PHP_WORKER_MB=64
-PHP_INSTALL_COMPOSER=0
 
 # PHP.ini Directives (applied to CLI & FPM)
 ini.memory_limit=256M
@@ -21,3 +20,4 @@ ini.opcache.memory_consumption=auto
 fpm.pm=dynamic
 fpm.pm.max_children=auto
 fpm.pm.max_requests=500
+
