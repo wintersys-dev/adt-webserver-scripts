@@ -5,10 +5,6 @@
 
     Include __CONFIGDIR__/snippets/app-routes.conf
 
-    <Location "/apache-health">
-        SetHandler none
-        Require all granted
-    </Location>
-    Alias "/apache-health" "/dev/null"
-    ErrorDocument 404 "OK\n"
+    Redirect 200 /apache-health
 </VirtualHost>
+
