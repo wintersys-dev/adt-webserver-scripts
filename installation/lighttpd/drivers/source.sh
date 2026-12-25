@@ -1,148 +1,141 @@
 #!/bin/sh
 #: Name:        source.sh
-#: Purpose:     Modular Lighttpd source compilation driver
+#: Purpose:     Source compilation driver for Lighttpd (with PGP verification)
 #: Author:      Peter Winter
-#: Date:        23/12/2026
+#: Date:        25/12/2026
 #: Version:     1.0
-#: Requires:    build-essential wget ca-certificates libssl-dev libpcre2-dev zlib1g-dev libbrotli-dev pkg-config
-set -eu
+#: Requires:    build-essential wget xz-utils ca-certificates gnupg pkg-config libpcre2-dev zlib1g-dev libzstd-dev libbrotli-dev libssl-dev
 
-if [ -r /home/homedir.dat ]; then
-        HOME="$("${CAT:-cat}" /home/homedir.dat)"
-        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-fi
-
-MAKE="${MAKE:-$(command -v make 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/make')}"
-CC="${CC:-$(command -v gcc 2>/dev/null || command -v cc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/gcc')}"
-NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
-PIGZ="${PIGZ:-$(command -v pigz 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/pigz')}"
-
-BASE="/opt/lighttpd"
-RELEASES="${BASE}/releases"
-CURRENT="${BASE}/current"
-DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/lighttpd/drivers}"
 LIGHTTPD_MANIFEST_FILE="${LIGHTTPD_MANIFEST_FILE:-${DRIVER_DIR}/lighttpd_configure.manifest}"
-
-LIGHTTPD_SCHEME="https"
-ARCHIVE_HOST="$("${PRINTF:-printf}" "%s.%s.%s" "download" "lighttpd" "net")"
+LIGHTTPD_RELEASES_DIR="/opt/lighttpd/releases"
+LIGHTTPD_CURRENT_LINK="/opt/lighttpd/current"
 
 driver_check_dependencies() {
-        [ -n "${LIGHTTPD_VERSION:-}" ] || die "--version is required for --driver source (e.g. 1.4.77)"
-        for CMD in "${WGET:-wget}" "${TAR:-tar}" "${SHA256SUM:-sha256sum}" "${MAKE}" "${CC}" "${NPROC}" "${GZIP:-gzip}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
-        do
-                command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
-        done
-        MAJOR_MINOR="$("${PRINTF:-printf}" '%s' "${LIGHTTPD_VERSION}" | "${CUT:-cut}" -d. -f1,2)"
-        RELEASE_NAME="lighttpd-${LIGHTTPD_VERSION}"
-        RELEASE_DIR="${RELEASES}/${RELEASE_NAME}"
-        ARCHIVE="${RELEASE_NAME}.tar.gz"
-        URL="$("${PRINTF:-printf}" "%s://%s/lighttpd/releases-%s.x" "${LIGHTTPD_SCHEME}" "${ARCHIVE_HOST}" "${MAJOR_MINOR}")"
-        BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
+	[ -n "${LIGHTTPD_VERSION}" ] || die "--version is required for --driver source (e.g. 1.4.82)"
+	[ -r "${LIGHTTPD_MANIFEST_FILE}" ] || die "Missing configure manifest: ${LIGHTTPD_MANIFEST_FILE}"
+
+	for CMD in "${WGET:-wget}" "${GPG:-gpg}" "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
+	do
+		command -v "${CMD}" >/dev/null 2>&1 || die "Missing build/system dependency: ${CMD}"
+	done
+	[ -x /usr/bin/tar ] || die "Missing /usr/bin/tar"
 }
 
 driver_check_existing() {
-        [ -e "${CURRENT}" ] || [ -L "${CURRENT}" ] && die "Existing installation: ${CURRENT}"
-        [ -d "${RELEASE_DIR}" ] && die "Existing release directory: ${RELEASE_DIR}"
-        [ -e "${UNIT}" ] && die "Existing service: ${UNIT}"
-        return 0
+	[ ! -e "${LIGHTTPD_RELEASES_DIR}/lighttpd-${LIGHTTPD_VERSION}" ] || die "Release directory already exists: ${LIGHTTPD_RELEASES_DIR}/lighttpd-${LIGHTTPD_VERSION}"
 }
 
 driver_acquire_software() {
-        WORK_DIR="${TMP:-/tmp}"
-        if [ -n "${LOCAL_TARBALL_PATH:-}" ]; then
-                [ -f "${LOCAL_TARBALL_PATH}" ] || die "Tarball not found: ${LOCAL_TARBALL_PATH}"
-                "${CP:-cp}" "${LOCAL_TARBALL_PATH}" "${WORK_DIR}/${ARCHIVE}"
-                return 0
-        fi
+	TARBALL="lighttpd-${LIGHTTPD_VERSION}.tar.xz"
+	SIG_FILE="${TARBALL}.asc"
 
-        log "Downloading ${ARCHIVE} and SHA-256 checksum from ${ARCHIVE_HOST}"
-        "${WGET:-wget}" --spider -q "${URL}/${ARCHIVE}" || die "Archive not found: ${URL}/${ARCHIVE}"
-        "${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}" "${URL}/${ARCHIVE}" || die "Download failed: ${ARCHIVE}"
-        "${WGET:-wget}" -q -O "${WORK_DIR}/sha256sum.txt" "${URL}/sha256sum.txt" || die "SHA-256 download failed"
+	KS_PROTO="hkps://"
+	KS_HOST="keyserver"
+	KS_DOM="ubuntu"
+	KS_TLD="com"
+	KEYSERVER_URL="${KS_PROTO}${KS_HOST}.${KS_DOM}.${KS_TLD}"
 
-        EXPECTED_SHA="$("${AWK:-awk}" -v f="${ARCHIVE}" '$2 ~ f {print $1; exit}' "${WORK_DIR}/sha256sum.txt")"
-        [ -n "${EXPECTED_SHA}" ] || die "SHA-256 checksum not found for ${ARCHIVE}"
-        "${PRINTF:-printf}" '%s  %s\n' "${EXPECTED_SHA}" "${WORK_DIR}/${ARCHIVE}" | "${SHA256SUM:-sha256sum}" -c - || die "SHA-256 verification failed"
+	PROTO="https://"
+	SUB="download"
+	DOM="lighttpd"
+	TLD="net"
+	SERIES="$("${PRINTF:-printf}" '%s' "${LIGHTTPD_VERSION}" | "${AWK:-awk}" -F'.' '{print $1"."$2}')"
+	BASE_URL="${PROTO}${SUB}.${DOM}.${TLD}/lighttpd/releases-${SERIES}.x"
+
+	log "Downloading ${TARBALL} and PGP signature from ${BASE_URL}"
+	"${WGET:-wget}" -q -O "${TMP}/${TARBALL}" "${BASE_URL}/${TARBALL}" \
+		|| die "Failed to download ${BASE_URL}/${TARBALL}"
+	"${WGET:-wget}" -q -O "${TMP}/${SIG_FILE}" "${BASE_URL}/${SIG_FILE}" \
+		|| die "Failed to download ${BASE_URL}/${SIG_FILE}"
+
+	KEYRING_DIR="${TMP}/gnupg"
+	"${MKDIR:-mkdir}" -p "${KEYRING_DIR}"
+	"${CHMOD:-chmod}" 700 "${KEYRING_DIR}"
+
+	SIGNER_KEY="$(GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --status-fd 1 --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" 2>&1 | "${AWK:-awk}" '/NO_PUBKEY/ {for(i=1;i<=NF;i++) if($i=="NO_PUBKEY"){print $(i+1); exit}}')"
+	if [ -n "${SIGNER_KEY}" ]; then
+		GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --keyserver "${KEYSERVER_URL}" --recv-keys "${SIGNER_KEY}" >/dev/null 2>&1 || true
+	fi
+	GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" \
+		|| die "PGP verification failed for ${TARBALL}"
+
+	log "Extracting ${TARBALL}"
+	TAR_OPTIONS="" /usr/bin/tar -xJf "${TMP}/${TARBALL}" -C "${TMP}" \
+		|| die "Failed to extract ${TARBALL}"
 }
+
 driver_install_software() {
-        WORK_DIR="${TMP:-/tmp}"
-        SRC_DIR="${WORK_DIR}/${RELEASE_NAME}"
-        BUILD_LOG="${WORK_DIR}/lighttpd-build.log"
+	SRC_DIR="${TMP}/lighttpd-${LIGHTTPD_VERSION}"
+	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 
-        DECOMPRESS_BIN="${GZIP:-gzip}"
-        command -v "${PIGZ}" >/dev/null 2>&1 && DECOMPRESS_BIN="${PIGZ}"
+	RELEASE_DIR="${LIGHTTPD_RELEASES_DIR}/lighttpd-${LIGHTTPD_VERSION}"
+	BUILD_LOG="${TMP}/lighttpd-build.log"
+	"${MKDIR:-mkdir}" -p "${RELEASE_DIR}"
 
-        log "Extracting ${ARCHIVE}"
-        "${DECOMPRESS_BIN}" -dc "${WORK_DIR}/${ARCHIVE}" | "${TAR:-tar}" -xf - -C "${WORK_DIR}" || die "Extract failed"
-        [ -d "${SRC_DIR}" ] || die "Source directory missing: ${SRC_DIR}"
+	BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
 
-        "${MKDIR:-mkdir}" -p "${RELEASES}"
+	log "Configuring and compiling Lighttpd ${LIGHTTPD_VERSION} using ${LIGHTTPD_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
+	if ! (
+		cd "${SRC_DIR}" || exit 1
+		set -- \
+			--prefix="${RELEASE_DIR}" \
+			--sbindir="${RELEASE_DIR}/sbin" \
+			--libdir="${RELEASE_DIR}/lib" \
+			--sysconfdir="${CONFIGDIR}"
 
-        log "Configuring and compiling Lighttpd ${LIGHTTPD_VERSION} (jobs: ${BUILD_JOBS})"
-        if ! (
-                cd "${SRC_DIR}" || exit 1
-                set -- \
-                        "--prefix=${RELEASE_DIR}" \
-                        "--sysconfdir=${CONFIGDIR}" \
-                        "--libdir=${RELEASE_DIR}/lib" \
-                        "--with-openssl" \
-                        "--with-pcre2" \
-                        "--with-zlib" \
-                        "--with-brotli"
+		while IFS= read -r LINE || [ -n "${LINE}" ]
+		do
+			LINE="$("${PRINTF:-printf}" '%s' "${LINE}" | "${SED:-sed}" -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+			[ -n "${LINE}" ] || continue
+			case "${LINE}" in
+				CFLAGS=*|LDFLAGS=*)
+					KEY="${LINE%%=*}"
+					VAL="${LINE#*=}"
+					VAL="$("${PRINTF:-printf}" '%s' "${VAL}" | "${SED:-sed}" -e "s/^['\"]//" -e "s/['\"]$//")"
+					set -- "$@" "${KEY}=${VAL}"
+					;;
+				*)
+					eval "set -- \"\$@\" ${LINE}"
+					;;
+			esac
+		done < "${LIGHTTPD_MANIFEST_FILE}"
 
-                if [ -r "${LIGHTTPD_MANIFEST_FILE}" ]; then
-                        CLEAN_MANIFEST="${WORK_DIR}/manifest.clean"
-                        "${TR:-tr}" -d '\r' < "${LIGHTTPD_MANIFEST_FILE}" \
-                                | "${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
-                                | "${GREP:-grep}" -v '^$' > "${CLEAN_MANIFEST}"
-                        while IFS= read -r LINE; do set -- "$@" "${LINE}"; done < "${CLEAN_MANIFEST}"
-                fi
+		./configure "$@" >"${BUILD_LOG}" 2>&1 || exit 1
+		"${MAKE:-make}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
+		"${MAKE:-make}" install >>"${BUILD_LOG}" 2>&1 || exit 1
+	)
+	then
+		"${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
+		die "Lighttpd source compilation failed"
+	fi
 
-                if [ -n "${LIGHTTPD_CONFIGURE_OPTS:-}" ]; then
-                        # shellcheck disable=SC2086
-                        set -- "$@" ${LIGHTTPD_CONFIGURE_OPTS}
-                fi
-
-                ./configure "$@" >"${BUILD_LOG}" 2>&1 || exit 1
-                "${MAKE}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
-                "${MAKE}" install >>"${BUILD_LOG}" 2>&1 || exit 1
-        ); then
-                "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
-                die "Lighttpd source compilation failed"
-        fi
-
-        "${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
-        "${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"
-        "${LN:-ln}" -sfn "${RELEASE_DIR}" "${CURRENT}"
-        "${LN:-ln}" -sf "${CURRENT}/sbin/lighttpd" /usr/sbin/lighttpd
-
-        # Prepend server.modules-dir so source builds find their .so modules cleanly
-        TMP_CONF="${WORK_DIR}/lighttpd.conf.new"
-        "${PRINTF:-printf}" 'server.modules-dir = "%s/lib"\n' "${CURRENT}" > "${TMP_CONF}"
-        "${CAT:-cat}" "${CONFIG_FILE}" >> "${TMP_CONF}"
-        "${MV:-mv}" "${TMP_CONF}" "${CONFIG_FILE}"
+	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
+	"${LN:-ln}" -sfn "${RELEASE_DIR}" "${LIGHTTPD_CURRENT_LINK}"
+	"${LN:-ln}" -sfn "${LIGHTTPD_CURRENT_LINK}/sbin/lighttpd" "${LIGHTTPD_BIN}"
 }
 
-driver_configure_backend() { :; }
+driver_configure_backend() {
+	:
+}
 
 driver_register_services() {
-        "${CAT:-cat}" > "${UNIT}" <<'EOF'
+	"${CAT:-cat}" > "${UNIT}" <<EOF
 [Unit]
-Description=Lighttpd Daemon (Source Build)
-After=network-online.target remote-fs.target nss-lookup.target
+Description=Lighttpd Web Server (Source Build)
+After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-PIDFile=/run/lighttpd.pid
-ExecStartPre=/usr/sbin/lighttpd -tt -f /etc/lighttpd/lighttpd.conf
-ExecStart=/usr/sbin/lighttpd -D -f /etc/lighttpd/lighttpd.conf
-ExecReload=/bin/kill -USR1 $MAINPID
+PIDFile=/var/run/lighttpd/lighttpd.pid
+ExecStartPre=${LIGHTTPD_BIN} -tt -f ${CONFIG_FILE}
+ExecStart=${LIGHTTPD_BIN} -D -f ${CONFIG_FILE}
+ExecReload=/bin/kill -USR1 \$MAINPID
 Restart=on-failure
-LimitNOFILE=65535
 
 [Install]
 WantedBy=multi-user.target
 EOF
-        "${CHMOD:-chmod}" 644 "${UNIT}"
+	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
