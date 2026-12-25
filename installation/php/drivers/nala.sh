@@ -12,9 +12,7 @@ driver_check_dependencies() {
 }
 
 driver_check_existing() {
-	if dpkg-query -W -f='${db:Status-Abbrev}' "${PHP_PREFIX}-cli" 2>/dev/null | "${GREP:-grep}" -q '^ii'; then
-		die "${PHP_PREFIX}-cli is already installed"
-	fi
+	:
 }
 
 driver_acquire_software() {
