@@ -31,10 +31,16 @@ driver_acquire_software() {
 	TARBALL="httpd-${APACHE_VERSION}.tar.gz"
 	SIG_FILE="${TARBALL}.asc"
 
+	KS_PROTO="hkps://"
+	KS_HOST="keyserver"
+	KS_DOM="ubuntu"
+	KS_TLD="com"
+	KEYSERVER_URL="${KS_PROTO}${KS_HOST}.${KS_DOM}.${KS_TLD}"
+
+
 	PROTO="https://"
 	HOST="archive.apache.org"
 	DIST_URL="${PROTO}${HOST}/dist"
-	KEYSERVER_URL="hkps://https://ubuntu.com"
 
 	log "Downloading ${TARBALL}, APR ${APR_VERSION}, APR-Util ${APR_UTIL_VERSION} and PGP signatures"
 	"${WGET:-wget}" -q -O "${TMP}/${TARBALL}" "${DIST_URL}/httpd/${TARBALL}" \
