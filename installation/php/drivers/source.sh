@@ -113,6 +113,15 @@ driver_install_software() {
 			eval "set -- \"\$@\" ${LINE}"
 		done < "${PHP_MANIFEST_BUILD}"
 
+		(
+			while :; do
+				sleep 30
+				[ -f "${BUILD_LOG}" ] && "${PRINTF:-printf}" "  ... still compiling PHP %s (%s log lines)\n" "${PHP_VERSION}" "$("${WC:-wc}" -l < "${BUILD_LOG}")"
+			done
+		) &
+		HEARTBEAT_PID=$!
+		trap 'kill "${HEARTBEAT_PID}" 2>/dev/null || true' EXIT
+
 		./configure "$@" >"${BUILD_LOG}" 2>&1 || exit 1
 		"${MAKE:-make}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
 		"${MAKE:-make}" install >>"${BUILD_LOG}" 2>&1 || exit 1
@@ -135,6 +144,7 @@ driver_install_software() {
 		[ -f "${CONFIG_BASE}/fpm/pool.d/www.conf" ] || "${CP:-cp}" "${CONFIG_BASE}/php-fpm.d/www.conf.default" "${CONFIG_BASE}/fpm/pool.d/www.conf"
 	fi
 }
+
 
 driver_register_services() {
 	[ "${CLI_ONLY}" -eq 0 ] || return 0
