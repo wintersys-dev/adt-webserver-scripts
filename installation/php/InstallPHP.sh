@@ -3,7 +3,7 @@
 #: Purpose:     Modular PHP pluggable installer orchestrator (nala + source)
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     2.0
+#: Version:     2.1
 set -eu
 umask 022
 
@@ -37,7 +37,6 @@ EXTENSIONS=""
 FPM_LISTEN=""
 FPM_USER=""
 FPM_GROUP=""
-INSTALL_COMPOSER=""
 PHP_WORKER_MB=""
 MANIFEST_FILE=""
 CLI_ONLY=0
@@ -87,7 +86,6 @@ parse_manifest_defaults() {
 			PHP_LISTEN|PHP_SOCKET) [ -z "${FPM_LISTEN}" ] && FPM_LISTEN="${VAL}" ;;
 			PHP_USER)              [ -z "${FPM_USER}" ] && FPM_USER="${VAL}" ;;
 			PHP_GROUP)             [ -z "${FPM_GROUP}" ] && FPM_GROUP="${VAL}" ;;
-			PHP_INSTALL_COMPOSER)  [ -z "${INSTALL_COMPOSER}" ] && INSTALL_COMPOSER="${VAL}" ;;
 			PHP_WORKER_MB)         [ -z "${PHP_WORKER_MB}" ] && PHP_WORKER_MB="${VAL}" ;;
 		esac
 	done < "${MANIFEST_FILE}"
@@ -124,13 +122,12 @@ validate_arguments() {
 	[ -n "${CLI_EXTENSIONS}" ] && EXTENSIONS="${CLI_EXTENSIONS}"
 	[ -n "${CLI_LISTEN}" ]     && FPM_LISTEN="${CLI_LISTEN}"
 
-	[ -n "${PHP_VERSION}" ]      || die "--version (or PHP_VERSION in manifest) is required"
-	[ -n "${CORE_EXTENSIONS}" ]  || CORE_EXTENSIONS="cli,common,mysql,mbstring,curl,xml,zip,bcmath"
-	[ -n "${FPM_LISTEN}" ]       || FPM_LISTEN="/run/php/php-fpm.sock"
-	[ -n "${FPM_USER}" ]         || FPM_USER="www-data"
-	[ -n "${FPM_GROUP}" ]        || FPM_GROUP="www-data"
-	[ -n "${INSTALL_COMPOSER}" ] || INSTALL_COMPOSER=0
-	[ -n "${PHP_WORKER_MB}" ]    || PHP_WORKER_MB=64
+	[ -n "${PHP_VERSION}" ]     || die "--version (or PHP_VERSION in manifest) is required"
+	[ -n "${CORE_EXTENSIONS}" ] || CORE_EXTENSIONS="cli,common,mysql,mbstring,curl,xml,zip,bcmath"
+	[ -n "${FPM_LISTEN}" ]      || FPM_LISTEN="/run/php/php-fpm.sock"
+	[ -n "${FPM_USER}" ]        || FPM_USER="www-data"
+	[ -n "${FPM_GROUP}" ]       || FPM_GROUP="www-data"
+	[ -n "${PHP_WORKER_MB}" ]   || PHP_WORKER_MB=64
 
 	case "${PHP_VERSION}" in *[!0-9.]*|.*|*.|*..*) die "Invalid PHP version: ${PHP_VERSION}" ;; esac
 	MAJOR_MINOR="$("${PRINTF:-printf}" '%s' "${PHP_VERSION}" | "${CUT:-cut}" -d. -f1,2)"
@@ -191,16 +188,6 @@ prepare_environment() {
 	if [ "${CLI_ONLY}" -eq 0 ]; then
 		"${GETENT}" group "${FPM_GROUP}" >/dev/null 2>&1 || "${GROUPADD}" --system "${FPM_GROUP}"
 		"${ID:-id}" "${FPM_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${FPM_GROUP}" --home-dir /nonexistent --shell /usr/sbin/nologin "${FPM_USER}"
-	fi
-}
-
-install_composer_if_requested() {
-	if [ "${INSTALL_COMPOSER}" = "1" ] && ! command -v composer >/dev/null 2>&1; then
-		log "Installing Composer"
-		"${WGET:-wget}" -qO "${TMP}/composer-setup.php" "https://getcomposer.org" \
-			|| die "Failed to download Composer installer"
-		"${PHP_BIN}" "${TMP}/composer-setup.php" --install-dir=/usr/local/bin --filename=composer --quiet \
-			|| die "Composer installation failed"
 	fi
 }
 
@@ -360,5 +347,6 @@ trap 'exit 1' HUP INT TERM
 validate_arguments "$@"; check_environment; check_existing_installation; check_dependencies
 prepare_environment; driver_acquire_software; driver_install_software
 [ "${BUILD_ONLY}" -eq 1 ] && exit 0
-install_composer_if_requested; configure_software; register_services; activate_services; verify_installation
+configure_software; register_services; activate_services; verify_installation
+
 
