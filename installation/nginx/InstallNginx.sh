@@ -84,22 +84,22 @@ validate_arguments() {
 	while [ "$#" -gt 0 ]
 	do
 		case "$1" in
-			--flavour)      [ "$#" -ge 2 ] || die "Missing flavour"; NGINX_FLAVOR="$2"; shift 2 ;;
-			--driver)       [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
-			--webroot)      [ "$#" -ge 2 ] || die "Missing webroot"; WEBROOT="$2"; shift 2 ;;
-			--app)          [ "$#" -ge 2 ] || die "Missing app"; NGINX_APP="$2"; shift 2 ;;
-			--php-socket)   [ "$#" -ge 2 ] || die "Missing php-socket"; PHP_SOCKET="$2"; shift 2 ;;
-			--version)      [ "$#" -ge 2 ] || die "Missing version"; NGINX_VERSION="$2"; shift 2 ;;
-			--branch)       [ "$#" -ge 2 ] || die "Missing branch"; NGINX_BRANCH="$2"; shift 2 ;;
-			--port)         [ "$#" -ge 2 ] || die "Missing port"; NGINX_PORT="$2"; shift 2 ;;
-			--bind-address) [ "$#" -ge 2 ] || die "Missing bind-address"; BIND_ADDRESS="$2"; shift 2 ;;
-			--user)         [ "$#" -ge 2 ] || die "Missing user"; NGINX_USER="$2"; shift 2 ;;
-			--server-name)  [ "$#" -ge 2 ] || die "Missing server-name"; SERVER_NAME="$2"; shift 2 ;;
-			--ssl-cert)     [ "$#" -ge 2 ] || die "Missing ssl-cert"; SSL_CERT="$2"; shift 2 ;;
-			--ssl-key)      [ "$#" -ge 2 ] || die "Missing ssl-key"; SSL_KEY="$2"; shift 2 ;;
-			--build-only)   BUILD_ONLY=1; shift 1 ;;
-			-h|--help)      usage; exit 0 ;;
-			*)              usage >&2; die "Unknown argument: $1" ;;
+			--flavour)               [ "$#" -ge 2 ] || die "Missing flavour"; NGINX_FLAVOR="$2"; shift 2 ;;
+			--driver)                [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
+			--webroot)               [ "$#" -ge 2 ] || die "Missing webroot"; WEBROOT="$2"; shift 2 ;;
+			--app)                   [ "$#" -ge 2 ] || die "Missing app"; NGINX_APP="$2"; shift 2 ;;
+			--php-socket|--php-listen) [ "$#" -ge 2 ] || die "Missing php-socket"; PHP_SOCKET="$2"; shift 2 ;;
+			--version)               [ "$#" -ge 2 ] || die "Missing version"; NGINX_VERSION="$2"; shift 2 ;;
+			--branch)                [ "$#" -ge 2 ] || die "Missing branch"; NGINX_BRANCH="$2"; shift 2 ;;
+			--port)                  [ "$#" -ge 2 ] || die "Missing port"; NGINX_PORT="$2"; shift 2 ;;
+			--bind-address)          [ "$#" -ge 2 ] || die "Missing bind-address"; BIND_ADDRESS="$2"; shift 2 ;;
+			--user)                  [ "$#" -ge 2 ] || die "Missing user"; NGINX_USER="$2"; shift 2 ;;
+			--server-name)           [ "$#" -ge 2 ] || die "Missing server-name"; SERVER_NAME="$2"; shift 2 ;;
+			--ssl-cert)              [ "$#" -ge 2 ] || die "Missing ssl-cert"; SSL_CERT="$2"; shift 2 ;;
+			--ssl-key)               [ "$#" -ge 2 ] || die "Missing ssl-key"; SSL_KEY="$2"; shift 2 ;;
+			--build-only)            BUILD_ONLY=1; shift 1 ;;
+			-h|--help)               usage; exit 0 ;;
+			*)                       usage >&2; die "Unknown argument: $1" ;;
 		esac
 	done
 
@@ -129,16 +129,27 @@ validate_arguments() {
 		[ -r "${SSL_KEY}" ] || die "Unreadable SSL key: ${SSL_KEY}"
 	fi
 
-	if [ "${NGINX_APP}" != "static" ] && [ -z "${PHP_SOCKET}" ]; then
-		for SOCK in /run/php/php[0-9]*-fpm.sock /run/php/php-fpm.sock; do
-			if [ -S "${SOCK}" ]; then
-				PHP_SOCKET="${SOCK}"
-				break
-			fi
-		done
-		[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php-fpm.sock"
+	PHP_FASTCGI_TARGET=""
+	if [ "${NGINX_APP}" != "static" ]; then
+		if [ -z "${PHP_SOCKET}" ]; then
+			for SOCK in /run/php/php[0-9]*-fpm.sock /run/php/php-fpm.sock; do
+				if [ -S "${SOCK}" ]; then
+					PHP_SOCKET="${SOCK}"
+					break
+				fi
+			done
+			[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php-fpm.sock"
+		fi
+
+		case "${PHP_SOCKET}" in
+			/*)     PHP_FASTCGI_TARGET="unix:${PHP_SOCKET}" ;;
+			*:*)    PHP_FASTCGI_TARGET="${PHP_SOCKET}" ;;
+			[0-9]*) PHP_FASTCGI_TARGET="127.0.0.1:${PHP_SOCKET}" ;;
+			*)      die "Invalid PHP FastCGI target: ${PHP_SOCKET}" ;;
+		esac
 	fi
 }
+
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 	ARCH="$("${UNAME}" -m)"
