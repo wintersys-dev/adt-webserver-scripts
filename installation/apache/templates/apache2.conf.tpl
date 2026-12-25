@@ -15,15 +15,15 @@ HostnameLookups Off
 ErrorLog "__LOGDIR__/error.log"
 LogLevel warn
 
+IncludeOptional __CONFIGDIR__/mods-enabled/*.load
+IncludeOptional __CONFIGDIR__/mods-enabled/*.conf
+
 LogFormat "%h %l %u %t \"%r\" %>s %O \"%{Referer}i\" \"%{User-Agent}i\"" combined
 CustomLog "__LOGDIR__/access.log" combined
 
 ServerTokens Prod
 ServerSignature Off
 TraceEnable Off
-
-IncludeOptional __CONFIGDIR__/mods-enabled/*.load
-IncludeOptional __CONFIGDIR__/mods-enabled/*.conf
 
 __LISTEN_DIRECTIVE__
 <IfModule ssl_module>
@@ -50,3 +50,4 @@ DirectoryIndex index.php index.html
 
 IncludeOptional __CONFIGDIR__/conf-enabled/*.conf
 IncludeOptional __CONFIGDIR__/sites-enabled/*.conf
+
