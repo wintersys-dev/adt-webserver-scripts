@@ -2,8 +2,8 @@
 #: Name:        InstallNginx.sh
 #: Purpose:     Modular NGINX & freenginx pluggable installer orchestrator
 #: Author:      Peter Winter
-#: Date:        24/12/2026
-#: Version:     1.5
+#: Date:        25/12/2026
+#: Version:     1.6
 set -eu
 umask 022
 
@@ -42,6 +42,7 @@ PHP_SOCKET=""
 SSL_CERT=""
 SSL_KEY=""
 SERVER_NAME="_"
+BUILD_ONLY=0
 
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/nginx/drivers}"
 APP_DIR="${APP_DIR:-${HOME}/installation/nginx/apps}"
@@ -71,6 +72,7 @@ Usage: $0 [--flavour nginx|freenginx] [--driver nala|source] [--app NAME] [OPTIO
   --server-name NAME      Vhost server_name (default: _)
   --ssl-cert PATH         TLS fullchain cert (enables TLS 1.3 + HTTP/3)
   --ssl-key PATH          TLS private key
+  --build-only            Compile and stage binary release only (for zero-downtime upgrades)
 EOF
 }
 
@@ -95,6 +97,7 @@ validate_arguments() {
 			--server-name)  [ "$#" -ge 2 ] || die "Missing server-name"; SERVER_NAME="$2"; shift 2 ;;
 			--ssl-cert)     [ "$#" -ge 2 ] || die "Missing ssl-cert"; SSL_CERT="$2"; shift 2 ;;
 			--ssl-key)      [ "$#" -ge 2 ] || die "Missing ssl-key"; SSL_KEY="$2"; shift 2 ;;
+			--build-only)   BUILD_ONLY=1; shift 1 ;;
 			-h|--help)      usage; exit 0 ;;
 			*)              usage >&2; die "Unknown argument: $1" ;;
 		esac
@@ -145,9 +148,11 @@ check_environment() {
 
 check_existing_installation() {
 	log "Checking existing installations (flavour: ${NGINX_FLAVOR}, driver: ${DRIVER})"
-	[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
-	"${RUN_SERVICE_COMMAND}" nginx is-active >/dev/null 2>&1 && die "NGINX service already running."
-	[ ! -f "${CONFIG_FILE}" ] || [ -L "${CONFIG_FILE}" ] || die "Existing config: ${CONFIG_FILE}"
+	if [ "${BUILD_ONLY}" -eq 0 ]; then
+		[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
+		"${RUN_SERVICE_COMMAND}" nginx is-active >/dev/null 2>&1 && die "NGINX service already running."
+		[ ! -f "${CONFIG_FILE}" ] || [ -L "${CONFIG_FILE}" ] || die "Existing config: ${CONFIG_FILE}"
+	fi
 	driver_check_existing
 }
 
@@ -268,8 +273,10 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
 validate_arguments "$@"; check_environment; check_existing_installation; check_dependencies
-prepare_environment; driver_acquire_software; driver_install_software; configure_software
-apply_permissions; register_services; activate_services; verify_installation
+prepare_environment; driver_acquire_software; driver_install_software
+[ "${BUILD_ONLY}" -eq 1 ] && exit 0
+configure_software; apply_permissions; register_services; activate_services; verify_installation
+
 
 
 
