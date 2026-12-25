@@ -200,8 +200,8 @@ render_template() {
 
 configure_software() {
 	log "Writing shared Apache configuration (app: ${APACHE_APP})"
-	"${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/snippets" "${WEBROOT}" "${LOGDIR}" /var/run/apache2
-	"${RM:-rm}" -f "${CONFIG_FILE}" "${CONFIGDIR}/ports.conf" "${CONFIGDIR}/sites-enabled/"*.conf
+	"${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/snippets" "${WEBROOT}" "${LOGDIR}" /run/apache2
+	"${RM:-rm}" -f "${CONFIG_FILE}" "${CONFIGDIR}/ports.conf" "${CONFIGDIR}/conf-enabled/"*.conf "${CONFIGDIR}/sites-enabled/"*.conf
 
 	if [ "${BIND_ADDRESS}" = "0.0.0.0" ]; then
 		LISTEN_DIRECTIVE="Listen ${APACHE_PORT}"
@@ -211,6 +211,7 @@ configure_software() {
 		SSL_LISTEN_DIRECTIVE="Listen ${BIND_ADDRESS}:443"
 	fi
 
+	# Apache ServerName takes a single hostname; extra names go into ServerAlias
 	PRIMARY_SERVER_NAME="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${AWK:-awk}" '{print $1}')"
 	EXTRA_NAMES="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${AWK:-awk}" '{$1=""; sub(/^[[:space:]]+/, ""); print}')"
 	if [ -n "${EXTRA_NAMES}" ]; then
@@ -232,6 +233,7 @@ configure_software() {
 	[ -f "${WEBROOT}/index.html" ] || "${PRINTF:-printf}" '<h1>Apache Ready</h1>\n' > "${WEBROOT}/index.html"
 	driver_configure_backend
 }
+
 
 apply_permissions() {
 	"${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
