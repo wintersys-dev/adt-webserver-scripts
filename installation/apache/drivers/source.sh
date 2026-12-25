@@ -1,170 +1,154 @@
 #!/bin/sh
 #: Name:        source.sh
-#: Purpose:     Modular Apache HTTP Server source compilation driver
+#: Purpose:     Source compilation driver for Apache HTTP Server (with PGP verification & bundled APR)
 #: Author:      Peter Winter
-#: Date:        23/12/2026
+#: Date:        25/12/2026
 #: Version:     1.0
-#: Requires:    build-essential wget ca-certificates libssl-dev libpcre2-dev libapr1-dev libaprutil1-dev zlib1g-dev libnghttp2-dev libbrotli-dev
-set -eu
+#: Requires:    build-essential wget ca-certificates gnupg libpcre2-dev zlib1g-dev libssl-dev libnghttp2-dev libexpat1-dev
 
-if [ -r /home/homedir.dat ]; then
-        HOME="$("${CAT:-cat}" /home/homedir.dat)"
-        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-fi
-
-MAKE="${MAKE:-$(command -v make 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/make')}"
-CC="${CC:-$(command -v gcc 2>/dev/null || command -v cc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/gcc')}"
-NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
-PIGZ="${PIGZ:-$(command -v pigz 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/pigz')}"
-
-BASE="/opt/apache"
-RELEASES="${BASE}/releases"
-CURRENT="${BASE}/current"
-DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/apache/drivers}"
 APACHE_MANIFEST_FILE="${APACHE_MANIFEST_FILE:-${DRIVER_DIR}/apache_configure.manifest}"
-
-APACHE_SCHEME="https"
-ARCHIVE_HOST="$("${PRINTF:-printf}" "%s.%s.%s" "downloads" "apache" "org")"
+APACHE_RELEASES_DIR="/opt/apache/releases"
+APACHE_CURRENT_LINK="/opt/apache/current"
+APR_VERSION="1.7.5"
+APR_UTIL_VERSION="1.6.3"
 
 driver_check_dependencies() {
-        [ -n "${APACHE_VERSION:-}" ] || die "--version is required for --driver source (e.g. 2.4.63)"
-        for CMD in "${WGET:-wget}" "${TAR:-tar}" "${SHA256SUM:-sha256sum}" "${MAKE}" "${CC}" "${NPROC}" "${GZIP:-gzip}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
-        do
-                command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
-        done
-        RELEASE_NAME="httpd-${APACHE_VERSION}"
-        RELEASE_DIR="${RELEASES}/${RELEASE_NAME}"
-        ARCHIVE="${RELEASE_NAME}.tar.gz"
-        URL="$("${PRINTF:-printf}" "%s://%s/httpd" "${APACHE_SCHEME}" "${ARCHIVE_HOST}")"
-        BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
+	[ -n "${APACHE_VERSION}" ] || die "--version is required for --driver source (e.g. 2.4.66)"
+	[ -r "${APACHE_MANIFEST_FILE}" ] || die "Missing configure manifest: ${APACHE_MANIFEST_FILE}"
+
+	for CMD in "${WGET:-wget}" "${GPG:-gpg}" "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
+	do
+		command -v "${CMD}" >/dev/null 2>&1 || die "Missing build/system dependency: ${CMD}"
+	done
+	[ -x /usr/bin/tar ] || die "Missing /usr/bin/tar"
 }
 
 driver_check_existing() {
-        [ -e "${CURRENT}" ] || [ -L "${CURRENT}" ] && die "Existing installation: ${CURRENT}"
-        [ -d "${RELEASE_DIR}" ] && die "Existing release directory: ${RELEASE_DIR}"
-        [ -e "${UNIT}" ] && die "Existing service: ${UNIT}"
-        return 0
+	[ ! -e "${APACHE_RELEASES_DIR}/apache-${APACHE_VERSION}" ] || die "Release directory already exists: ${APACHE_RELEASES_DIR}/apache-${APACHE_VERSION}"
 }
 
 driver_acquire_software() {
-        WORK_DIR="${TMP:-/tmp}"
-        if [ -n "${LOCAL_TARBALL_PATH:-}" ]; then
-                [ -f "${LOCAL_TARBALL_PATH}" ] || die "Tarball not found: ${LOCAL_TARBALL_PATH}"
-                "${CP:-cp}" "${LOCAL_TARBALL_PATH}" "${WORK_DIR}/${ARCHIVE}"
-                return 0
-        fi
+	TARBALL="httpd-${APACHE_VERSION}.tar.gz"
+	SIG_FILE="${TARBALL}.asc"
 
-        log "Downloading ${ARCHIVE} and SHA-256 checksum from ${ARCHIVE_HOST}"
-        "${WGET:-wget}" --spider -q "${URL}/${ARCHIVE}" || die "Archive not found: ${URL}/${ARCHIVE}"
-        "${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}" "${URL}/${ARCHIVE}" || die "Download failed: ${ARCHIVE}"
-        "${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}.sha256" "${URL}/${ARCHIVE}.sha256" || die "SHA-256 download failed"
+	PROTO="https://"
+	HOST="archive.apache.org"
+	DIST_URL="${PROTO}${HOST}/dist"
+	KEYSERVER_URL="hkps://https://ubuntu.com"
 
-        EXPECTED_SHA="$("${AWK:-awk}" '{print $1; exit}' "${WORK_DIR}/${ARCHIVE}.sha256")"
-        [ -n "${EXPECTED_SHA}" ] || die "Empty SHA-256 checksum"
-        "${PRINTF:-printf}" '%s  %s\n' "${EXPECTED_SHA}" "${WORK_DIR}/${ARCHIVE}" | "${SHA256SUM:-sha256sum}" -c - || die "SHA-256 verification failed"
+	log "Downloading ${TARBALL}, APR ${APR_VERSION}, APR-Util ${APR_UTIL_VERSION} and PGP signatures"
+	"${WGET:-wget}" -q -O "${TMP}/${TARBALL}" "${DIST_URL}/httpd/${TARBALL}" \
+		|| die "Failed to download ${DIST_URL}/httpd/${TARBALL}"
+	"${WGET:-wget}" -q -O "${TMP}/${SIG_FILE}" "${DIST_URL}/httpd/${SIG_FILE}" \
+		|| die "Failed to download ${DIST_URL}/httpd/${SIG_FILE}"
+
+	"${WGET:-wget}" -q -O "${TMP}/apr-${APR_VERSION}.tar.gz" "${DIST_URL}/apr/apr-${APR_VERSION}.tar.gz" \
+		|| die "Failed to download APR ${APR_VERSION}"
+	"${WGET:-wget}" -q -O "${TMP}/apr-util-${APR_UTIL_VERSION}.tar.gz" "${DIST_URL}/apr/apr-util-${APR_UTIL_VERSION}.tar.gz" \
+		|| die "Failed to download APR-Util ${APR_UTIL_VERSION}"
+
+	KEYRING_DIR="${TMP}/gnupg"
+	"${MKDIR:-mkdir}" -p "${KEYRING_DIR}"
+	"${CHMOD:-chmod}" 700 "${KEYRING_DIR}"
+
+	if "${WGET:-wget}" -q -O "${TMP}/KEYS" "${DIST_URL}/httpd/KEYS"; then
+		GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --import "${TMP}/KEYS" >/dev/null 2>&1 || true
+	fi
+
+	if ! GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" >/dev/null 2>&1; then
+		SIGNER_KEY="$(GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --status-fd 1 --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" 2>&1 | "${AWK:-awk}" '/NO_PUBKEY/ {for(i=1;i<=NF;i++) if($i=="NO_PUBKEY"){print $(i+1); exit}}')"
+		if [ -n "${SIGNER_KEY}" ]; then
+			GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --keyserver "${KEYSERVER_URL}" --recv-keys "${SIGNER_KEY}" >/dev/null 2>&1 || true
+		fi
+		GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" \
+			|| die "PGP verification failed for ${TARBALL}"
+	fi
+
+	log "Extracting Apache, APR, and APR-Util archives"
+	TAR_OPTIONS="" /usr/bin/tar -xzf "${TMP}/${TARBALL}" -C "${TMP}" || die "Failed to extract ${TARBALL}"
+	TAR_OPTIONS="" /usr/bin/tar -xzf "${TMP}/apr-${APR_VERSION}.tar.gz" -C "${TMP}" || die "Failed to extract APR"
+	TAR_OPTIONS="" /usr/bin/tar -xzf "${TMP}/apr-util-${APR_UTIL_VERSION}.tar.gz" -C "${TMP}" || die "Failed to extract APR-Util"
+
+	"${MKDIR:-mkdir}" -p "${TMP}/httpd-${APACHE_VERSION}/srclib"
+	"${MV:-mv}" "${TMP}/apr-${APR_VERSION}" "${TMP}/httpd-${APACHE_VERSION}/srclib/apr"
+	"${MV:-mv}" "${TMP}/apr-util-${APR_UTIL_VERSION}" "${TMP}/httpd-${APACHE_VERSION}/srclib/apr-util"
 }
+
 driver_install_software() {
-        WORK_DIR="${TMP:-/tmp}"
-        SRC_DIR="${WORK_DIR}/${RELEASE_NAME}"
-        BUILD_LOG="${WORK_DIR}/apache-build.log"
+	SRC_DIR="${TMP}/httpd-${APACHE_VERSION}"
+	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 
-        DECOMPRESS_BIN="${GZIP:-gzip}"
-        command -v "${PIGZ}" >/dev/null 2>&1 && DECOMPRESS_BIN="${PIGZ}"
+	RELEASE_DIR="${APACHE_RELEASES_DIR}/apache-${APACHE_VERSION}"
+	BUILD_LOG="${TMP}/apache-build.log"
+	"${MKDIR:-mkdir}" -p "${RELEASE_DIR}"
 
-        log "Extracting ${ARCHIVE}"
-        "${DECOMPRESS_BIN}" -dc "${WORK_DIR}/${ARCHIVE}" | "${TAR:-tar}" -xf - -C "${WORK_DIR}" || die "Extract failed"
-        [ -d "${SRC_DIR}" ] || die "Source directory missing: ${SRC_DIR}"
+	BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
 
-        "${MKDIR:-mkdir}" -p "${RELEASES}" /run/apache2
+	log "Configuring and compiling Apache ${APACHE_VERSION} using ${APACHE_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
+	if ! (
+		cd "${SRC_DIR}" || exit 1
+		set -- \
+			--prefix="${RELEASE_DIR}" \
+			--sysconfdir="${CONFIGDIR}" \
+			--runtimedir=/var/run/apache2 \
+			--logfiledir="${LOGDIR}"
 
-        log "Configuring and compiling Apache ${APACHE_VERSION} (jobs: ${BUILD_JOBS})"
-        if ! (
-                cd "${SRC_DIR}" || exit 1
-                set -- \
-                        "--prefix=${RELEASE_DIR}" \
-                        "--sysconfdir=${CONFIGDIR}" \
-                        "--logfiledir=${LOGDIR}" \
-                        "--runtimedir=/run/apache2" \
-                        "--with-mpm=event" \
-                        "--enable-mpms-shared=all" \
-                        "--enable-mods-shared=most" \
-                        "--enable-ssl" \
-                        "--enable-http2" \
-                        "--enable-proxy" \
-                        "--enable-proxy-fcgi" \
-                        "--enable-rewrite" \
-                        "--enable-headers" \
-                        "--enable-expires" \
-                        "--enable-deflate" \
-                        "--enable-brotli" \
-                        "--enable-so"
+		while IFS= read -r LINE || [ -n "${LINE}" ]
+		do
+			LINE="$("${PRINTF:-printf}" '%s' "${LINE}" | "${SED:-sed}" -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+			[ -n "${LINE}" ] || continue
+			case "${LINE}" in
+				CFLAGS=*|LDFLAGS=*)
+					KEY="${LINE%%=*}"
+					VAL="${LINE#*=}"
+					VAL="$("${PRINTF:-printf}" '%s' "${VAL}" | "${SED:-sed}" -e "s/^['\"]//" -e "s/['\"]$//")"
+					set -- "$@" "${KEY}=${VAL}"
+					;;
+				*)
+					eval "set -- \"\$@\" ${LINE}"
+					;;
+			esac
+		done < "${APACHE_MANIFEST_FILE}"
 
-                if [ -r "${APACHE_MANIFEST_FILE}" ]; then
-                        CLEAN_MANIFEST="${WORK_DIR}/manifest.clean"
-                        "${TR:-tr}" -d '\r' < "${APACHE_MANIFEST_FILE}" \
-                                | "${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
-                                | "${GREP:-grep}" -v '^$' > "${CLEAN_MANIFEST}"
-                        while IFS= read -r LINE; do set -- "$@" "${LINE}"; done < "${CLEAN_MANIFEST}"
-                fi
+		./configure "$@" >"${BUILD_LOG}" 2>&1 || exit 1
+		"${MAKE:-make}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
+		"${MAKE:-make}" install >>"${BUILD_LOG}" 2>&1 || exit 1
+	)
+	then
+		"${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
+		die "Apache source compilation failed"
+	fi
 
-                if [ -n "${APACHE_CONFIGURE_OPTS:-}" ]; then
-                        # shellcheck disable=SC2086
-                        set -- "$@" ${APACHE_CONFIGURE_OPTS}
-                fi
+	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
+	"${LN:-ln}" -sfn "${RELEASE_DIR}" "${APACHE_CURRENT_LINK}"
+	"${LN:-ln}" -sfn "${APACHE_CURRENT_LINK}/bin/httpd" "${APACHE_BIN}"
+	"${LN:-ln}" -sfn "${APACHE_CURRENT_LINK}/bin/apachectl" "${APACHECTL_BIN}"
+}
 
-                ./configure "$@" >"${BUILD_LOG}" 2>&1 || exit 1
-                "${MAKE}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
-                "${MAKE}" install >>"${BUILD_LOG}" 2>&1 || exit 1
-        ); then
-                "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
-                die "Apache source compilation failed"
-        fi
-
-        "${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
-        "${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"
-        "${LN:-ln}" -sfn "${RELEASE_DIR}" "${CURRENT}"
-        "${LN:-ln}" -sf "${CURRENT}/bin/httpd" /usr/sbin/apache2
-        "${LN:-ln}" -sf "${CURRENT}/bin/apachectl" /usr/sbin/apache2ctl
-
-        "${CAT:-cat}" > "${CONFIGDIR}/httpd.conf" <<EOF
-ServerRoot "${CURRENT}"
-PidFile /run/apache2/apache2.pid
-User ${APACHE_USER}
-Group ${APACHE_USER}
-
-LoadModule mpm_event_module modules/mod_mpm_event.so
-LoadModule authn_core_module modules/mod_authn_core.so
-LoadModule authz_core_module modules/mod_authz_core.so
-LoadModule authz_host_module modules/mod_authz_host.so
-LoadModule dir_module modules/mod_dir.so
-LoadModule mime_module modules/mod_mime.so
-LoadModule log_config_module modules/mod_log_config.so
-LoadModule env_module modules/mod_env.so
-LoadModule setenvif_module modules/mod_setenvif.so
-LoadModule headers_module modules/mod_headers.so
-LoadModule rewrite_module modules/mod_rewrite.so
-LoadModule ssl_module modules/mod_ssl.so
-LoadModule http2_module modules/mod_http2.so
-LoadModule proxy_module modules/mod_proxy.so
-LoadModule proxy_fcgi_module modules/mod_proxy_fcgi.so
-LoadModule deflate_module modules/mod_deflate.so
-LoadModule brotli_module modules/mod_brotli.so
-LoadModule expires_module modules/mod_expires.so
-LoadModule unixd_module modules/mod_unixd.so
-
-TypesConfig ${CONFIGDIR}/mime.types
-DirectoryIndex index.php index.html
-
-Include ${CONFIGDIR}/ports.conf
-IncludeOptional ${CONFIGDIR}/conf-enabled/*.conf
-IncludeOptional ${CONFIGDIR}/sites-enabled/*.conf
+driver_configure_backend() {
+	"${MKDIR:-mkdir}" -p "${CONFIGDIR}/mods-enabled"
+	"${CAT:-cat}" > "${CONFIGDIR}/mods-enabled/00-source-modules.load" <<EOF
+LoadModule mpm_event_module ${APACHE_CURRENT_LINK}/modules/mod_mpm_event.so
+LoadModule authz_core_module ${APACHE_CURRENT_LINK}/modules/mod_authz_core.so
+LoadModule authz_host_module ${APACHE_CURRENT_LINK}/modules/mod_authz_host.so
+LoadModule dir_module ${APACHE_CURRENT_LINK}/modules/mod_dir.so
+LoadModule mime_module ${APACHE_CURRENT_LINK}/modules/mod_mime.so
+LoadModule log_config_module ${APACHE_CURRENT_LINK}/modules/mod_log_config.so
+LoadModule unixd_module ${APACHE_CURRENT_LINK}/modules/mod_unixd.so
+LoadModule alias_module ${APACHE_CURRENT_LINK}/modules/mod_alias.so
+LoadModule rewrite_module ${APACHE_CURRENT_LINK}/modules/mod_rewrite.so
+LoadModule headers_module ${APACHE_CURRENT_LINK}/modules/mod_headers.so
+LoadModule setenvif_module ${APACHE_CURRENT_LINK}/modules/mod_setenvif.so
+LoadModule ssl_module ${APACHE_CURRENT_LINK}/modules/mod_ssl.so
+LoadModule socache_shmcb_module ${APACHE_CURRENT_LINK}/modules/mod_socache_shmcb.so
+LoadModule http2_module ${APACHE_CURRENT_LINK}/modules/mod_http2.so
+LoadModule proxy_module ${APACHE_CURRENT_LINK}/modules/mod_proxy.so
+LoadModule proxy_fcgi_module ${APACHE_CURRENT_LINK}/modules/mod_proxy_fcgi.so
 EOF
 }
 
-driver_configure_backend() { :; }
-
 driver_register_services() {
-        "${CAT:-cat}" > "${UNIT}" <<'EOF'
+	"${CAT:-cat}" > "${UNIT}" <<EOF
 [Unit]
 Description=Apache HTTP Server (Source Build)
 After=network-online.target remote-fs.target nss-lookup.target
@@ -172,17 +156,16 @@ Wants=network-online.target
 
 [Service]
 Type=forking
-RuntimeDirectory=apache2
-PIDFile=/run/apache2/apache2.pid
-ExecStartPre=/usr/sbin/apache2ctl -t
-ExecStart=/usr/sbin/apache2ctl -k start
-ExecReload=/usr/sbin/apache2ctl -k graceful
-ExecStop=/usr/sbin/apache2ctl -k graceful-stop
+PIDFile=/var/run/apache2/apache2.pid
+ExecStartPre=${APACHECTL_BIN} -t
+ExecStart=${APACHECTL_BIN} -k start
+ExecReload=${APACHECTL_BIN} -k graceful
+ExecStop=${APACHECTL_BIN} -k graceful-stop
 PrivateTmp=true
-LimitNOFILE=65535
 
 [Install]
 WantedBy=multi-user.target
 EOF
-        "${CHMOD:-chmod}" 644 "${UNIT}"
+	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
