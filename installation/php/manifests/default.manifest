@@ -1,7 +1,7 @@
 # PHP Runtime & Extension Defaults
 PHP_VERSION=8.5
 PHP_CORE_EXTENSIONS=cli,common,mysql,mbstring,curl,xml,zip,bcmath
-PHP_EXTENSIONS=gd,intl,soap,opcache
+PHP_EXTENSIONS=gd,intl,soap
 PHP_LISTEN=/run/php/php-fpm.sock
 PHP_USER=www-data
 PHP_GROUP=www-data
