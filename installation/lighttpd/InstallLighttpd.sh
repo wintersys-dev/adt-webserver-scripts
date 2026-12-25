@@ -172,18 +172,20 @@ prepare_environment() {
 render_template() {
 	SRC_TPL="$1"
 	DEST_CONF="$2"
+	SEP="$("${PRINTF:-printf}" '\001')"
 	"${SED:-sed}" \
-		-e "s|__LIGHTTPD_USER__|${LIGHTTPD_USER}|g" \
-		-e "s|__LOGDIR__|${LOGDIR}|g" \
-		-e "s|__CONFIGDIR__|${CONFIGDIR}|g" \
-		-e "s|__BIND_DIRECTIVE__|${BIND_DIRECTIVE}|g" \
-		-e "s|__HOST_CONDITION__|${HOST_CONDITION}|g" \
-		-e "s|__WEBROOT__|${WEBROOT}|g" \
-		-e "s|__SSL_CERT__|${SSL_CERT}|g" \
-		-e "s|__SSL_KEY__|${SSL_KEY}|g" \
-		-e "s|__PHP_SOCKET__|${PHP_SOCKET}|g" \
+		-e "s${SEP}__LIGHTTPD_USER__${SEP}${LIGHTTPD_USER}${SEP}g" \
+		-e "s${SEP}__LOGDIR__${SEP}${LOGDIR}${SEP}g" \
+		-e "s${SEP}__CONFIGDIR__${SEP}${CONFIGDIR}${SEP}g" \
+		-e "s${SEP}__BIND_DIRECTIVE__${SEP}${BIND_DIRECTIVE}${SEP}g" \
+		-e "s${SEP}__HOST_CONDITION__${SEP}${HOST_CONDITION}${SEP}g" \
+		-e "s${SEP}__WEBROOT__${SEP}${WEBROOT}${SEP}g" \
+		-e "s${SEP}__SSL_CERT__${SEP}${SSL_CERT}${SEP}g" \
+		-e "s${SEP}__SSL_KEY__${SEP}${SSL_KEY}${SEP}g" \
+		-e "s${SEP}__PHP_SOCKET__${SEP}${PHP_SOCKET}${SEP}g" \
 		"${SRC_TPL}" > "${DEST_CONF}"
 }
+
 
 configure_software() {
 	log "Writing shared Lighttpd configuration (app: ${LIGHTTPD_APP})"
