@@ -300,17 +300,20 @@ configure_software() {
 	fi
 
 	if [ "${CLI_ONLY}" -eq 0 ] && [ -s "${MANIFEST_FPM}" ]; then
+		SEP="$("${PRINTF:-printf}" '\001')"
 		while IFS= read -r KV || [ -n "${KV}" ]; do
 			K="${KV%%=*}"
 			V="${KV#*=}"
-			if "${GREP:-grep}" -qE "^[;[:space:]]*${K}[[:space:]]*=" "${POOL_CONF}"; then
-				"${SED:-sed}" -i "s|^[;[:space:]]*${K}[[:space:]]*=.*|${K} = ${V}|" "${POOL_CONF}"
+			ESC_K="$("${PRINTF:-printf}" '%s' "${K}" | "${SED:-sed}" 's/[][\\.^$*]/\\&/g')"
+			if "${GREP:-grep}" -qE "^[;[:space:]]*${ESC_K}[[:space:]]*=" "${POOL_CONF}"; then
+				"${SED:-sed}" -i "s${SEP}^[;[:space:]]*${ESC_K}[[:space:]]*=.*${SEP}${K} = ${V}${SEP}" "${POOL_CONF}"
 			else
 				"${PRINTF:-printf}" '%s = %s\n' "${K}" "${V}" >> "${POOL_CONF}"
 			fi
 		done < "${MANIFEST_FPM}"
 	fi
 }
+
 
 register_services() {
 	[ "${CLI_ONLY}" -eq 0 ] || return 0
