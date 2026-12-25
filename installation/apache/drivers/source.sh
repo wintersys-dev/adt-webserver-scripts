@@ -146,14 +146,13 @@ After=network-online.target remote-fs.target nss-lookup.target
 Wants=network-online.target
 
 [Service]
-Type=forking
+Type=simple
 RuntimeDirectory=apache2
 RuntimeDirectoryMode=0755
-PIDFile=/run/apache2/apache2.pid
-ExecStartPre=${APACHECTL_BIN} -t
-ExecStart=${APACHECTL_BIN} -k start
-ExecReload=${APACHECTL_BIN} -k graceful
-ExecStop=${APACHECTL_BIN} -k graceful-stop
+ExecStartPre=${APACHE_BIN} -t -f ${CONFIG_FILE}
+ExecStart=${APACHE_BIN} -DFOREGROUND -f ${CONFIG_FILE}
+ExecReload=${APACHE_BIN} -k graceful -f ${CONFIG_FILE}
+ExecStop=${APACHE_BIN} -k graceful-stop -f ${CONFIG_FILE}
 PrivateTmp=true
 
 [Install]
@@ -161,6 +160,7 @@ WantedBy=multi-user.target
 EOF
 	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
 
 
 
