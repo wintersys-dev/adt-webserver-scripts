@@ -1,9 +1,9 @@
 #!/bin/sh
 #: Name:        InstallPHP.sh
-#: Purpose:     PHP Nala Installer + Sury/Ondrej Repo, Manifest & Dynamic Sizing
+#: Purpose:     Modular PHP pluggable installer orchestrator (nala + source)
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     1.3
+#: Version:     2.0
 set -eu
 umask 022
 
@@ -22,6 +22,15 @@ if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
 	exit 0
 fi
 
+UNAME="${UNAME:-$(command -v uname 2>/dev/null || "${PRINTF:-printf}" '/bin/uname')}"
+GETENT="${GETENT:-$(command -v getent 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/getent')}"
+GROUPADD="${GROUPADD:-$(command -v groupadd 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/groupadd')}"
+USERADD="${USERADD:-$(command -v useradd 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/useradd')}"
+JOURNALCTL="${JOURNALCTL:-$(command -v journalctl 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/journalctl')}"
+NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
+RUN_SERVICE_COMMAND="${RUN_SERVICE_COMMAND:-${HOME}/utilities/processing/RunServiceCommand.sh}"
+
+DRIVER="nala"
 PHP_VERSION=""
 CORE_EXTENSIONS=""
 EXTENSIONS=""
@@ -32,14 +41,14 @@ INSTALL_COMPOSER=""
 PHP_WORKER_MB=""
 MANIFEST_FILE=""
 CLI_ONLY=0
+BUILD_ONLY=0
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
 TEMPLATE_DIR="${TEMPLATE_DIR:-${SCRIPT_DIR}/templates}"
-NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
-RUN_SERVICE_COMMAND="${RUN_SERVICE_COMMAND:-${HOME}/utilities/processing/RunServiceCommand.sh}"
-
 UNIT="/etc/systemd/system/php-fpm.service"
 TMP="/var/tmp/php-install-$$"
+ARCH=""
 
 PHP_BIN="/usr/bin/php"
 MAJOR_MINOR=""
@@ -47,12 +56,14 @@ PHP_PREFIX=""
 
 usage() {
 	"${CAT:-cat}" <<EOF
-Usage: $0 [--manifest FILE] [--version VERSION] [--extensions LIST] [--listen TARGET] [OPTIONS]
+Usage: $0 [--driver nala|source] [--manifest FILE] [--version VERSION] [--extensions LIST] [--listen TARGET] [OPTIONS]
+  --driver DRIVER         nala or source (default: nala)
   --manifest FILE         Path to PHP manifest file (default: ./manifests/default.manifest if present)
-  --version VERSION       PHP version, e.g. 8.3 or 8.4 (overrides manifest PHP_VERSION)
+  --version VERSION       PHP version (e.g. 8.3 for nala, or 8.4.5 for source)
   --extensions LIST       Comma-separated PHP extensions (overrides manifest PHP_EXTENSIONS)
   --listen TARGET         Unix socket (/run/php/php-fpm.sock) or TCP addr:port (127.0.0.1:9000)
   --cli-only              Install PHP CLI only (skip php-fpm daemon)
+  --build-only            Compile and stage binary release only (for upgrades)
   -h, --help              Show help
 EOF
 }
@@ -89,15 +100,19 @@ validate_arguments() {
 
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
+			--driver)          [ "$#" -ge 2 ] || die "Missing driver argument."; DRIVER="$2"; shift 2 ;;
 			--manifest)        [ "$#" -ge 2 ] || die "Missing manifest argument."; MANIFEST_FILE="$2"; shift 2 ;;
 			--version)         [ "$#" -ge 2 ] || die "Missing version argument."; CLI_VERSION="$2"; shift 2 ;;
 			--extensions)      [ "$#" -ge 2 ] || die "Missing extensions argument."; CLI_EXTENSIONS="$2"; shift 2 ;;
 			--listen|--socket) [ "$#" -ge 2 ] || die "Missing listen argument."; CLI_LISTEN="$2"; shift 2 ;;
 			--cli-only)        CLI_ONLY=1; shift ;;
+			--build-only)      BUILD_ONLY=1; shift ;;
 			-h|--help)         usage; exit 0 ;;
 			*)                 usage >&2; die "Unknown argument: $1" ;;
 		esac
 	done
+
+	case "${DRIVER}" in *[!a-zA-Z0-9_-]*|"") die "Invalid driver: ${DRIVER}" ;; esac
 
 	if [ -z "${MANIFEST_FILE}" ] && [ -r "${SCRIPT_DIR}/manifests/default.manifest" ]; then
 		MANIFEST_FILE="${SCRIPT_DIR}/manifests/default.manifest"
@@ -130,104 +145,56 @@ validate_arguments() {
 }
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
-	[ -x "${NALA_WRAPPER}" ] || die "Missing nala_wrapper.sh: ${NALA_WRAPPER}"
+	ARCH="$("${UNAME}" -m)"
+	case "${ARCH}" in x86_64|aarch64) ;; *) die "Unsupported architecture: ${ARCH}" ;; esac
 
-	REQUIRED_CMDS="grep awk find mkdir chown chmod ln sed dpkg-query apt-cache wget"
-	if [ "${CLI_ONLY}" -eq 0 ]; then
+	DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
+	[ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
+	. "${DRIVER_FILE}"
+}
+
+check_existing_installation() {
+	log "Checking existing installations (php: ${PHP_PREFIX}, driver: ${DRIVER})"
+	if [ "${BUILD_ONLY}" -eq 0 ]; then
 		[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
-		REQUIRED_CMDS="${REQUIRED_CMDS} systemctl getent id groupadd useradd journalctl"
+		driver_check_existing
+	fi
+}
+
+check_dependencies() {
+	REQUIRED_PACKAGES="$("${GREP:-grep}" '^#: Requires:' "${DRIVER_FILE}" 2>/dev/null | "${SED:-sed}" -e 's/^#: Requires:[[:space:]]*//' | "${TR:-tr}" '\n' ' ' || true)"
+	if [ -n "${REQUIRED_PACKAGES}" ]; then
+		NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
+		[ -x "${NALA_WRAPPER}" ] || die "Missing nala_wrapper.sh: ${NALA_WRAPPER}"
+		log "Installing prerequisites: ${REQUIRED_PACKAGES}"
+		"${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Prerequisite install failed"
 	fi
 
-	for CMD in ${REQUIRED_CMDS}; do
+	for CMD in "${GREP:-grep}" "${AWK:-awk}" "${SED:-sed}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${LN:-ln}" "${RM:-rm}" "${WGET:-wget}" "${NPROC}"
+	do
 		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
 	done
 
-	if dpkg-query -W -f='${db:Status-Abbrev}' "${PHP_PREFIX}-cli" 2>/dev/null | "${GREP:-grep}" -q '^ii'; then
-		die "${PHP_PREFIX}-cli is already installed"
+	if [ "${CLI_ONLY}" -eq 0 ]; then
+		for CMD in "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${GROUPADD}" "${USERADD}" "${JOURNALCTL}"
+		do
+			command -v "${CMD}" >/dev/null 2>&1 || die "Missing FPM dependency: ${CMD}"
+		done
 	fi
+
+	driver_check_dependencies
 }
 
 prepare_environment() {
 	"${MKDIR:-mkdir}" -p "${TMP}" && "${CHMOD:-chmod}" 700 "${TMP}"
 
 	if [ "${CLI_ONLY}" -eq 0 ]; then
-		"${GETENT:-getent}" group "${FPM_GROUP}" >/dev/null 2>&1 || "${GROUPADD:-groupadd}" --system "${FPM_GROUP}"
-		"${ID:-id}" "${FPM_USER}" >/dev/null 2>&1 || "${USERADD:-useradd}" --system --gid "${FPM_GROUP}" --home-dir /nonexistent --shell /usr/sbin/nologin "${FPM_USER}"
+		"${GETENT}" group "${FPM_GROUP}" >/dev/null 2>&1 || "${GROUPADD}" --system "${FPM_GROUP}"
+		"${ID:-id}" "${FPM_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${FPM_GROUP}" --home-dir /nonexistent --shell /usr/sbin/nologin "${FPM_USER}"
 	fi
 }
 
-ensure_php_repository() {
-	if apt-cache show "${PHP_PREFIX}-cli" >/dev/null 2>&1; then
-		log "${PHP_PREFIX} is already available in configured repositories"
-		return 0
-	fi
-
-	[ -r /etc/os-release ] || die "Cannot detect OS: /etc/os-release missing"
-	OS_ID="$("${AWK:-awk}" -F= '/^ID=/{gsub(/"/,"",$2); print $2}' /etc/os-release)"
-	OS_CODENAME="$("${AWK:-awk}" -F= '/^VERSION_CODENAME=/{gsub(/"/,"",$2); print $2}' /etc/os-release)"
-	[ -n "${OS_CODENAME}" ] || die "Could not determine VERSION_CODENAME from /etc/os-release"
-
-	case "${OS_ID}" in
-		debian)
-			SOURCES_TPL="${TEMPLATE_DIR}/php.sources.tpl"
-			[ -r "${SOURCES_TPL}" ] || die "Missing Sury repository template: ${SOURCES_TPL}"
-			log "Adding Ondrej Sury PHP repository for Debian (${OS_CODENAME})"
-			"${NALA_WRAPPER}" install --no-install-recommends -y ca-certificates apt-transport-https
-			"${MKDIR:-mkdir}" -p /usr/share/keyrings
-			SURY_HOST="packages.sury.org"
-			SURY_PATH="/php"
-			"${WGET:-wget}" -qO /usr/share/keyrings/deb.sury.org-php.gpg "https://${SURY_HOST}${SURY_PATH}/apt.gpg" \
-				|| die "Failed to download Sury GPG key"
-			"${CHMOD:-chmod}" 644 /usr/share/keyrings/deb.sury.org-php.gpg
-
-			"${SED:-sed}" \
-				-e "s|__SURY_HOST__|${SURY_HOST}|g" \
-				-e "s|__SURY_PATH__|${SURY_PATH}|g" \
-				-e "s|__OS_CODENAME__|${OS_CODENAME}|g" \
-				"${SOURCES_TPL}" > /etc/apt/sources.list.d/php.sources
-			"${CHMOD:-chmod}" 644 /etc/apt/sources.list.d/php.sources
-			;;
-		ubuntu)
-			log "Adding ppa:ondrej/php repository for Ubuntu (${OS_CODENAME})"
-			command -v add-apt-repository >/dev/null 2>&1 \
-				|| "${NALA_WRAPPER}" install --no-install-recommends -y software-properties-common
-			LC_ALL=C.UTF-8 add-apt-repository -y ppa:ondrej/php </dev/null \
-				|| die "Failed to add ppa:ondrej/php"
-			;;
-		*)
-			die "Unsupported OS for automatic PHP repository setup: ${OS_ID}"
-			;;
-	esac
-
-	"${NALA_WRAPPER}" update
-	apt-cache show "${PHP_PREFIX}-cli" >/dev/null 2>&1 \
-		|| die "${PHP_PREFIX}-cli still not found after adding PHP repository"
-}
-
-install_packages() {
-	log "Installing ${PHP_PREFIX} core and extensions via nala"
-	PKGS=""
-	ALL_EXTS="${CORE_EXTENSIONS},${EXTENSIONS}"
-	[ "${CLI_ONLY}" -eq 0 ] && ALL_EXTS="${ALL_EXTS},fpm"
-
-	OLD_IFS="${IFS}"
-	IFS=','
-	for EXT in ${ALL_EXTS}; do
-		EXT="$("${PRINTF:-printf}" '%s' "${EXT}" | "${SED:-sed}" 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-		[ -n "${EXT}" ] || continue
-		case " ${PKGS} " in
-			*" ${PHP_PREFIX}-${EXT} "*) ;;
-			*) PKGS="${PKGS} ${PHP_PREFIX}-${EXT}" ;;
-		esac
-	done
-	IFS="${OLD_IFS}"
-
-	"${NALA_WRAPPER}" install --no-install-recommends -y ${PKGS}
-
-	if [ "${CLI_ONLY}" -eq 0 ]; then
-		"${LN:-ln}" -sf "/usr/sbin/${PHP_PREFIX}-fpm" /usr/sbin/php-fpm
-	fi
-
+install_composer_if_requested() {
 	if [ "${INSTALL_COMPOSER}" = "1" ] && ! command -v composer >/dev/null 2>&1; then
 		log "Installing Composer"
 		"${WGET:-wget}" -qO "${TMP}/composer-setup.php" "https://getcomposer.org" \
@@ -349,16 +316,18 @@ configure_software() {
 	fi
 }
 
+register_services() {
+	[ "${CLI_ONLY}" -eq 0 ] || return 0
+	driver_register_services
+	"${SYSTEMCTL:-systemctl}" daemon-reload
+	"${RUN_SERVICE_COMMAND}" php-fpm enable || die "Failed to enable php-fpm service."
+}
+
 activate_services() {
 	[ "${CLI_ONLY}" -eq 0 ] || return 0
-
-	log "Enabling and starting ${PHP_PREFIX}-fpm"
-	"${RUN_SERVICE_COMMAND}" "${PHP_PREFIX}-fpm" enable || die "Failed to enable ${PHP_PREFIX}-fpm"
-	"${LN:-ln}" -sf "/lib/systemd/system/${PHP_PREFIX}-fpm.service" "${UNIT}"
-	"${SYSTEMCTL:-systemctl}" daemon-reload
-
-	if ! "${RUN_SERVICE_COMMAND}" "${PHP_PREFIX}-fpm" restart; then
-		"${JOURNALCTL:-journalctl}" -u "${PHP_PREFIX}-fpm.service" -n 50 --no-pager >&2
+	log "Starting PHP-FPM service"
+	if ! "${RUN_SERVICE_COMMAND}" php-fpm restart; then
+		"${JOURNALCTL}" -u php-fpm.service -n 50 --no-pager >&2 || true
 		die "PHP-FPM failed to start."
 	fi
 }
@@ -369,7 +338,7 @@ verify_installation() {
 	"${PHP_BIN}" -m
 
 	if [ "${CLI_ONLY}" -eq 0 ]; then
-		"${RUN_SERVICE_COMMAND}" "${PHP_PREFIX}-fpm" is-active >/dev/null 2>&1 || die "${PHP_PREFIX}-fpm is not active."
+		"${RUN_SERVICE_COMMAND}" php-fpm is-active >/dev/null 2>&1 || die "php-fpm service is not active."
 		case "${FPM_LISTEN}" in
 			/*) [ -S "${FPM_LISTEN}" ] || die "PHP-FPM socket not found: ${FPM_LISTEN}" ;;
 			*)
@@ -379,14 +348,17 @@ verify_installation() {
 				fi
 				;;
 		esac
-		"${PRINTF:-printf}" "PHP (%s) ready on %s\n" "${PHP_PREFIX}" "${FPM_LISTEN}"
+		"${PRINTF:-printf}" "PHP (%s/%s) ready on %s\n" "${DRIVER}" "${PHP_PREFIX}" "${FPM_LISTEN}"
 	else
-		"${PRINTF:-printf}" "PHP CLI (%s) ready.\n" "${PHP_PREFIX}"
+		"${PRINTF:-printf}" "PHP CLI (%s/%s) ready.\n" "${DRIVER}" "${PHP_PREFIX}"
 	fi
 }
 
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-validate_arguments "$@"; check_environment; prepare_environment; ensure_php_repository
-install_packages; configure_software; activate_services; verify_installation
+validate_arguments "$@"; check_environment; check_existing_installation; check_dependencies
+prepare_environment; driver_acquire_software; driver_install_software
+[ "${BUILD_ONLY}" -eq 1 ] && exit 0
+install_composer_if_requested; configure_software; register_services; activate_services; verify_installation
+
