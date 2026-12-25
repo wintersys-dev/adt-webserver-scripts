@@ -35,7 +35,14 @@ driver_configure_backend() {
 }
 
 driver_register_services() {
-	# Debian/Ubuntu package ships /lib/systemd/system/lighttpd.service natively
-	:
+	"${MKDIR:-mkdir}" -p /etc/systemd/system/lighttpd.service.d
+	"${CAT:-cat}" > /etc/systemd/system/lighttpd.service.d/override.conf <<EOF
+[Service]
+Type=simple
+PIDFile=/run/lighttpd/lighttpd.pid
+ExecStart=
+ExecStart=/usr/sbin/lighttpd -D -f /etc/lighttpd/lighttpd.conf
+EOF
+	"${CHMOD:-chmod}" 644 /etc/systemd/system/lighttpd.service.d/override.conf
 }
 
