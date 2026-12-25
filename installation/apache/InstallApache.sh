@@ -3,7 +3,7 @@
 #: Purpose:     Modular Apache HTTP Server pluggable installer orchestrator
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     1.6
+#: Version:     1.7
 set -eu
 umask 022
 
@@ -32,7 +32,7 @@ RUN_SERVICE_COMMAND="${RUN_SERVICE_COMMAND:-${HOME}/utilities/processing/RunServ
 
 DRIVER="nala"
 APACHE_VERSION=""
-APR_VERSION="1.7.5"
+APR_VERSION="1.7.6"
 APR_UTIL_VERSION="1.6.3"
 APACHE_PORT="80"
 BIND_ADDRESS="0.0.0.0"
@@ -64,8 +64,8 @@ Usage: $0 [--driver nala|source] [--app NAME] [OPTIONS]
   --webroot WEBROOT           webroot of the application (for example: /var/www/html/joomla)
   --app NAME                  App template in apps/ (e.g. static, joomla, wordpress, drupal, moodle)
   --php-socket PATH           PHP-FPM Unix socket (auto-detected if omitted for PHP apps)
-  --version VERSION           Apache version number (required for source, e.g. 2.4.66)
-  --apr-version VERSION       APR version for source builds (default: 1.7.5)
+  --version VERSION           Apache version number (required for source, e.g. 2.4.72)
+  --apr-version VERSION       APR version for source builds (default: 1.7.6)
   --apr-util-version VERSION  APR-Util version for source builds (default: 1.6.3)
   --port PORT                 HTTP port (default: 80)
   --bind-address ADDRESS      Listen address (default: 0.0.0.0)
@@ -132,10 +132,13 @@ validate_arguments() {
 	fi
 
 	if [ "${APACHE_APP}" != "static" ] && [ -z "${PHP_SOCKET}" ]; then
-		for SOCK in /run/php/php*-fpm.sock; do
-			[ -S "${SOCK}" ] && PHP_SOCKET="${SOCK}"
+		for SOCK in /run/php/php[0-9]*-fpm.sock /run/php/php-fpm.sock; do
+			if [ -S "${SOCK}" ]; then
+				PHP_SOCKET="${SOCK}"
+				break
+			fi
 		done
-		[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php8.3-fpm.sock"
+		[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php-fpm.sock"
 	fi
 }
 check_environment() {
@@ -211,7 +214,6 @@ configure_software() {
 		SSL_LISTEN_DIRECTIVE="Listen ${BIND_ADDRESS}:443"
 	fi
 
-	# Apache ServerName takes a single hostname; extra names go into ServerAlias
 	PRIMARY_SERVER_NAME="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${AWK:-awk}" '{print $1}')"
 	EXTRA_NAMES="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${AWK:-awk}" '{$1=""; sub(/^[[:space:]]+/, ""); print}')"
 	if [ -n "${EXTRA_NAMES}" ]; then
@@ -234,12 +236,11 @@ configure_software() {
 	driver_configure_backend
 }
 
-
 apply_permissions() {
 	"${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
 	"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/snippets"
 	"${CHMOD:-chmod}" 644 "${CONFIG_FILE}" "${CONFIGDIR}/sites-enabled/"*.conf "${CONFIGDIR}/snippets/"*.conf
-	"${CHOWN:-chown}" -R "${APACHE_USER}:${APACHE_USER}" "${LOGDIR}" /var/run/apache2 "${WEBROOT}"
+	"${CHOWN:-chown}" -R "${APACHE_USER}:${APACHE_USER}" "${LOGDIR}" /run/apache2 "${WEBROOT}"
 	"${CHMOD:-chmod}" 750 "${LOGDIR}" && "${CHMOD:-chmod}" 755 "${WEBROOT}"
 }
 
@@ -271,5 +272,6 @@ validate_arguments "$@"; check_environment; check_existing_installation; check_d
 prepare_environment; driver_acquire_software; driver_install_software
 [ "${BUILD_ONLY}" -eq 1 ] && exit 0
 configure_software; apply_permissions; register_services; activate_services; verify_installation
+
 
 
