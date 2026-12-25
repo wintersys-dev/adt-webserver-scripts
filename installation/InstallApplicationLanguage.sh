@@ -67,10 +67,13 @@ then
 		--extensions "${ALL_EXTENSIONS}" \
 		--listen /run/php/php-fpm.sock
 
-	if [ "${PHP_VERSION}" = "auto" ] && [ -x "${store_config_value_script}" ]
-	then
-		RESOLVED_PHP_VERSION="$(/usr/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || true)"
-		[ -n "${RESOLVED_PHP_VERSION}" ] && "${store_config_value_script}" "PHPVERSION:${RESOLVED_PHP_VERSION}"
+    if [ "${PHP_VERSION}" = "auto" ] && [ -x "${store_config_value_script}" ]
+    then
+    	RESOLVED_PHP_VERSION="$(/usr/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || true)"
+        if [ -n "${RESOLVED_PHP_VERSION}" ]
+        then
+        	"${store_config_value_script}" "PHPVERSION" "${RESOLVED_PHP_VERSION}" 2>/dev/null 
+        fi
 	fi
 fi
 
