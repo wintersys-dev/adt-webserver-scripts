@@ -248,7 +248,7 @@ register_services() {
 }
 
 activate_services() {
-	"${APACHECTL_BIN}" -t || die "Apache configuration syntax check failed."
+	"${APACHE_BIN}" -t -f "${CONFIG_FILE}" || die "Apache configuration syntax check failed."
 	if ! "${RUN_SERVICE_COMMAND}" apache2 restart; then
 		"${JOURNALCTL}" -u apache2.service -n 50 --no-pager >&2 || true
 		[ -f "${LOGDIR}/error.log" ] && "${CAT:-cat}" "${LOGDIR}/error.log" >&2
