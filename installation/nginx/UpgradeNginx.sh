@@ -23,6 +23,12 @@ OLD_PID_FILE="${PID_FILE}.oldbin"
 NGINX_BIN="/usr/sbin/nginx"
 INSTALL_NGINX="${INSTALL_NGINX:-${HOME}/installation/nginx/InstallNginx.sh}"
 
+if "${NGINX_BIN}" -v 2>&1 | "${GREP:-grep}" -qi "freenginx"; then
+	NGINX_FLAVOUR="freenginx"
+else
+	NGINX_FLAVOUR="nginx"
+fi
+
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
 
