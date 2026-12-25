@@ -26,55 +26,58 @@ driver_check_existing() {
 }
 
 driver_acquire_software() {
-        TARBALL="${NGINX_FLAVOR}-${NGINX_VERSION}.tar.gz"
-        SIG_FILE="${TARBALL}.asc"
+	TARBALL="${NGINX_FLAVOR}-${NGINX_VERSION}.tar.gz"
+	SIG_FILE="${TARBALL}.asc"
 
-        PROTO="https://"
-        KEYSERVER_URL="hkps://https://ubuntu.com"
+	PROTO="https://"
+	KEYSERVER_URL="hkps://https://ubuntu.com"
 
-        if [ "${NGINX_FLAVOR}" = "freenginx" ]; then
-                HOST="freenginx"
-                TLD="org"
-                BASE_URL="${PROTO}${HOST}.${TLD}/download"
-                KEY_URLS="${PROTO}${HOST}.${TLD}/keys/mdounin.key"
-        else
-                HOST="nginx"
-                TLD="org"
-                BASE_URL="${PROTO}${HOST}.${TLD}/download"
-                KEY_URLS="${PROTO}${HOST}.${TLD}/keys/nginx_signing.key ${PROTO}${HOST}.${TLD}/keys/arut.key"
-        fi
+	if [ "${NGINX_FLAVOR}" = "freenginx" ]; then
+		HOST="freenginx"
+		TLD="org"
+		BASE_URL="${PROTO}${HOST}.${TLD}/download"
+		KEY_URLS="${PROTO}${HOST}.${TLD}/keys/mdounin.key"
+	else
+		HOST="nginx"
+		TLD="org"
+		BASE_URL="${PROTO}${HOST}.${TLD}/download"
+		KEY_URLS="${PROTO}${HOST}.${TLD}/keys/nginx_signing.key ${PROTO}${HOST}.${TLD}/keys/arut.key ${PROTO}${HOST}.${TLD}/keys/pluknet.key"
+	fi
 
-        log "Downloading ${TARBALL} and PGP signature from ${BASE_URL}"
-        "${WGET:-wget}" -q -O "${TMP}/${TARBALL}" "${BASE_URL}/${TARBALL}" \
-                || die "Failed to download ${BASE_URL}/${TARBALL}"
-        "${WGET:-wget}" -q -O "${TMP}/${SIG_FILE}" "${BASE_URL}/${SIG_FILE}" \
-                || die "Failed to download ${BASE_URL}/${SIG_FILE}"
+	log "Downloading ${TARBALL} and PGP signature from ${BASE_URL}"
+	"${WGET:-wget}" -q -O "${TMP}/${TARBALL}" "${BASE_URL}/${TARBALL}" \
+		|| die "Failed to download ${BASE_URL}/${TARBALL}"
+	"${WGET:-wget}" -q -O "${TMP}/${SIG_FILE}" "${BASE_URL}/${SIG_FILE}" \
+		|| die "Failed to download ${BASE_URL}/${SIG_FILE}"
 
-        KEYRING_DIR="${TMP}/gnupg"
-        "${MKDIR:-mkdir}" -p "${KEYRING_DIR}"
-        "${CHMOD:-chmod}" 700 "${KEYRING_DIR}"
+	KEYRING_DIR="${TMP}/gnupg"
+	"${MKDIR:-mkdir}" -p "${KEYRING_DIR}"
+	"${CHMOD:-chmod}" 700 "${KEYRING_DIR}"
 
-        KEY_IDX=1
-        for KURL in ${KEY_URLS}
-        do
-                KEY_FILE="${TMP}/signing-${KEY_IDX}.key"
-                if "${WGET:-wget}" -q -O "${KEY_FILE}" "${KURL}"; then
-                        GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --import "${KEY_FILE}" >/dev/null 2>&1 || true
-                fi
-                KEY_IDX=$(( KEY_IDX + 1 ))
-        done
+	KEY_IDX=1
+	for KURL in ${KEY_URLS}
+	do
+		KEY_FILE="${TMP}/signing-${KEY_IDX}.key"
+		if "${WGET:-wget}" -q -O "${KEY_FILE}" "${KURL}"; then
+			GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --import "${KEY_FILE}" >/dev/null 2>&1 || true
+		fi
+		KEY_IDX=$(( KEY_IDX + 1 ))
+	done
 
-        if ! GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" >/dev/null 2>&1; then
-                SIGNER_KEY="$(GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --status-fd 1 --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" 2>/dev/null | "${AWK:-awk}" '/\[GNUPG:\] NO_PUBKEY/ {print $3; exit}')"
-                [ -n "${SIGNER_KEY}" ] && GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --keyserver "${KEYSERVER_URL}" --recv-keys "${SIGNER_KEY}" >/dev/null 2>&1 || true
-                GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" \
-                        || die "PGP verification failed"
-        fi
+	if ! GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" >/dev/null 2>&1; then
+		SIGNER_KEY="$(GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --status-fd 1 --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" 2>&1 | "${AWK:-awk}" '/NO_PUBKEY/ {for(i=1;i<=NF;i++) if($i=="NO_PUBKEY"){print $(i+1); exit}}')"
+		if [ -n "${SIGNER_KEY}" ]; then
+			GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --keyserver "${KEYSERVER_URL}" --recv-keys "${SIGNER_KEY}" >/dev/null 2>&1 || true
+		fi
+		GNUPGHOME="${KEYRING_DIR}" "${GPG:-gpg}" --batch --verify "${TMP}/${SIG_FILE}" "${TMP}/${TARBALL}" \
+			|| die "PGP verification failed"
+	fi
 
-        log "Extracting ${TARBALL}"
-        TAR_OPTIONS="" /usr/bin/tar -xzf "${TMP}/${TARBALL}" -C "${TMP}" \
-                || die "Failed to extract ${TARBALL}"
+	log "Extracting ${TARBALL}"
+	TAR_OPTIONS="" /usr/bin/tar -xzf "${TMP}/${TARBALL}" -C "${TMP}" \
+		|| die "Failed to extract ${TARBALL}"
 }
+
 
 driver_install_software() {
         SRC_DIR="${TMP}/${NGINX_FLAVOR}-${NGINX_VERSION}"
