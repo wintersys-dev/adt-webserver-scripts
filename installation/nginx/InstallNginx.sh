@@ -3,7 +3,7 @@
 #: Purpose:     Modular NGINX & freenginx pluggable installer orchestrator
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     1.6
+#: Version:     1.7
 set -eu
 umask 022
 
@@ -104,7 +104,7 @@ validate_arguments() {
 	done
 
 	case "${NGINX_FLAVOR}" in nginx|freenginx) ;; *) die "Unsupported flavour: ${NGINX_FLAVOR}" ;; esac
-	case "${DRIVER}" in nala|source) ;; *) die "Unsupported driver: ${DRIVER} (expected: nala, source)" ;; esac
+	case "${DRIVER}" in *[!a-zA-Z0-9_-]*|"") die "Invalid driver: ${DRIVER}" ;; esac
 	[ "${NGINX_FLAVOR}" = "freenginx" ] && [ "${DRIVER}" != "source" ] && die "freenginx requires explicit --driver source"
 	case "${NGINX_BRANCH}" in mainline|stable) ;; *) die "Unsupported branch: ${NGINX_BRANCH}" ;; esac
 
@@ -130,10 +130,13 @@ validate_arguments() {
 	fi
 
 	if [ "${NGINX_APP}" != "static" ] && [ -z "${PHP_SOCKET}" ]; then
-		for SOCK in /run/php/php*-fpm.sock; do
-			[ -S "${SOCK}" ] && PHP_SOCKET="${SOCK}"
+		for SOCK in /run/php/php[0-9]*-fpm.sock /run/php/php-fpm.sock; do
+			if [ -S "${SOCK}" ]; then
+				PHP_SOCKET="${SOCK}"
+				break
+			fi
 		done
-		[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php8.3-fpm.sock"
+		[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php-fpm.sock"
 	fi
 }
 check_environment() {
@@ -240,6 +243,7 @@ configure_software() {
 	[ -f "${WEBROOT}/index.html" ] || "${PRINTF:-printf}" '<h1>%s Ready</h1>\n' "${NGINX_FLAVOR}" > "${WEBROOT}/index.html"
 	driver_configure_backend
 }
+
 apply_permissions() {
 	"${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
 	"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets"
@@ -276,6 +280,7 @@ validate_arguments "$@"; check_environment; check_existing_installation; check_d
 prepare_environment; driver_acquire_software; driver_install_software
 [ "${BUILD_ONLY}" -eq 1 ] && exit 0
 configure_software; apply_permissions; register_services; activate_services; verify_installation
+
 
 
 
