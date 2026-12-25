@@ -1,9 +1,9 @@
 #!/bin/sh
 #: Name:        source.sh
-#: Purpose:     Source compilation driver for PHP (with SHA-256 verification & php_configure.manifest)
+#: Purpose:     Source compilation driver for PHP (with SHA-256 verification, php_configure.manifest & PECL support)
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     1.0
+#: Version:     1.1
 #: Requires:    build-essential wget ca-certificates pkg-config autoconf bison re2c libxml2-dev libssl-dev libsqlite3-dev libcurl4-openssl-dev libjpeg-dev libwebp-dev libfreetype6-dev libicu-dev libonig-dev libzip-dev libsodium-dev libreadline-dev libpq-dev libsystemd-dev
 
 PHP_MANIFEST_BUILD="${PHP_MANIFEST_BUILD:-${DRIVER_DIR}/php_configure.manifest}"
@@ -11,7 +11,7 @@ PHP_RELEASES_DIR="/opt/php/releases"
 PHP_CURRENT_LINK="/opt/php/current"
 
 driver_check_dependencies() {
-	[ -n "${PHP_VERSION}" ] || die "--version is required for --driver source (e.g. 8.4.5)"
+	[ -n "${PHP_VERSION}" ] || die "--version is required for --driver source (e.g. 8.4.29)"
 	case "${PHP_VERSION}" in *.*.*) ;; *) die "Full X.Y.Z version required for --driver source (got: ${PHP_VERSION})" ;; esac
 	[ -r "${PHP_MANIFEST_BUILD}" ] || die "Missing configure manifest: ${PHP_MANIFEST_BUILD}"
 
@@ -58,6 +58,33 @@ driver_acquire_software() {
 		|| die "Failed to extract ${TARBALL}"
 }
 
+install_pecl_extensions() {
+	[ -n "${EXTENSIONS}" ] || return 0
+	PECL_BIN="${RELEASE_DIR}/bin/pecl"
+	[ -x "${PECL_BIN}" ] || return 0
+
+	"${PECL_BIN}" channel-update pecl.php.net >/dev/null 2>&1 || true
+
+	OLD_IFS="${IFS}"
+	IFS=','
+	for EXT in ${EXTENSIONS}; do
+		EXT="$("${PRINTF:-printf}" '%s' "${EXT}" | "${SED:-sed}" 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+		[ -n "${EXT}" ] || continue
+		case "${EXT}" in
+			apcu|redis|igbinary|memcached|msgpack|yaml)
+				log "Building PECL extension: ${EXT}"
+				"${PRINTF:-printf}" '\n' | "${PECL_BIN}" install -f "${EXT}" >>"${BUILD_LOG}" 2>&1 \
+					|| { "${TAIL:-tail}" -n 30 "${BUILD_LOG}" >&2; die "PECL install failed for ${EXT}"; }
+				for SAPI in cli fpm; do
+					"${PRINTF:-printf}" 'extension=%s.so\n' "${EXT}" > "${CONFIG_BASE}/${SAPI}/conf.d/20-${EXT}.ini"
+					"${CHMOD:-chmod}" 644 "${CONFIG_BASE}/${SAPI}/conf.d/20-${EXT}.ini"
+				done
+				;;
+		esac
+	done
+	IFS="${OLD_IFS}"
+}
+
 driver_install_software() {
 	SRC_DIR="${TMP}/php-${PHP_VERSION}"
 	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
@@ -95,6 +122,8 @@ driver_install_software() {
 		die "PHP source compilation failed"
 	fi
 
+	install_pecl_extensions
+
 	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
 	"${LN:-ln}" -sfn "${RELEASE_DIR}" "${PHP_CURRENT_LINK}"
 	"${LN:-ln}" -sfn "${PHP_CURRENT_LINK}/bin/php" "${PHP_BIN}"
@@ -127,3 +156,4 @@ WantedBy=multi-user.target
 EOF
 	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
