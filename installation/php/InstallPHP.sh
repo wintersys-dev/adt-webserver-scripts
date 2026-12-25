@@ -129,6 +129,13 @@ validate_arguments() {
 	[ -n "${FPM_GROUP}" ]       || FPM_GROUP="www-data"
 	[ -n "${PHP_WORKER_MB}" ]   || PHP_WORKER_MB=64
 
+	if [ "${PHP_VERSION}" = "auto" ]; then
+		[ "${DRIVER}" = "nala" ] || die "--version auto is only supported with --driver nala"
+		PHP_VERSION="$(apt-cache policy php-cli 2>/dev/null | "${AWK:-awk}" '/Candidate:/ {match($2, /[0-9]+\.[0-9]+/); if (RSTART) print substr($2, RSTART, RLENGTH); exit}')"
+		[ -n "${PHP_VERSION}" ] || PHP_VERSION="8.4"
+		log "Auto-selected native distro PHP branch: ${PHP_VERSION}"
+	fi
+
 	case "${PHP_VERSION}" in *[!0-9.]*|.*|*.|*..*) die "Invalid PHP version: ${PHP_VERSION}" ;; esac
 	MAJOR_MINOR="$("${PRINTF:-printf}" '%s' "${PHP_VERSION}" | "${CUT:-cut}" -d. -f1,2)"
 	PHP_PREFIX="php${MAJOR_MINOR}"
@@ -140,6 +147,7 @@ validate_arguments() {
 		*) FPM_LISTEN="127.0.0.1:${FPM_LISTEN}" ;;
 	esac
 }
+
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 	ARCH="$("${UNAME}" -m)"
