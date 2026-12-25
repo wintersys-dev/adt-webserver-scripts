@@ -1,10 +1,21 @@
-# Apache HTTP Server Build Manifest (Wintersys Agile Deployment Toolkit)
---with-apr=/usr
---with-apr-util=/usr
---with-pcre=/usr
---with-ssl=/usr
---with-nghttp2=/usr
---with-brotli=/usr
---with-z=/usr
-CFLAGS=-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE
+# Core MPM & Modules
+--with-mpm=event
+--enable-mpms-shared=all
+--enable-mods-shared=most
+--enable-ssl
+--enable-http2
+--enable-headers
+--enable-rewrite
+--enable-proxy
+--enable-proxy-fcgi
+--enable-setenvif
+--enable-deflate
+--enable-expires
+
+# Bundled APR / APR-Util (self-contained build)
+--with-included-apr
+
+# Compiler & Linker Hardening
+CFLAGS=-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fexceptions -fstack-protector-strong --param=ssp-buffer-size=4 -fPIE
 LDFLAGS=-Wl,-z,relro -Wl,-z,now -pie
+
