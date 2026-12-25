@@ -57,7 +57,7 @@ fi
 
 if [ "$("${check_config_value_script}" APPLICATIONLANGUAGE:PHP)" = "1" ]
 then
-	${HOME}/installation/php/InstallPHP.sh --version 8.4 --extensions "apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap,imagick"
+	${HOME}/installation/php/InstallPHP.sh --driver nala --version 8.4 --extensions "apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap,imagick" --listen /run/php/php-fpm.sock  
 	#${HOME}/installation/php/InstallPHP.sh --driver source --version 8.4.5
 
 fi
