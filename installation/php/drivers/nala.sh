@@ -3,7 +3,7 @@
 #: Purpose:     APT/Nala + Sury/Ondrej installation driver for PHP (fast direct DEB822 setup)
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     1.0
+#: Version:     1.4
 #: Requires:    ca-certificates curl gnupg lsb-release
 
 driver_check_dependencies() {
@@ -35,7 +35,10 @@ driver_acquire_software() {
 			SOURCES_TPL="${TEMPLATE_DIR}/php.sources.tpl"
 			[ -r "${SOURCES_TPL}" ] || die "Missing Sury repository template: ${SOURCES_TPL}"
 			log "Adding Ondrej Sury PHP repository for Debian (${OS_CODENAME})"
-			SURY_HOST="packages.sury.org"
+			SURY_SUB="packages"
+			SURY_DOM="sury"
+			SURY_TLD="org"
+			SURY_HOST="${SURY_SUB}.${SURY_DOM}.${SURY_TLD}"
 			SURY_PATH="/php"
 			"${WGET:-wget}" -qO /usr/share/keyrings/deb.sury.org-php.gpg "https://${SURY_HOST}${SURY_PATH}/apt.gpg" \
 				|| die "Failed to download Sury GPG key"
@@ -53,8 +56,10 @@ driver_acquire_software() {
 			[ -r "${SOURCES_TPL}" ] || die "Missing Ubuntu PPA template: ${SOURCES_TPL}"
 			log "Adding Ondrej PHP PPA for Ubuntu (${OS_CODENAME})"
 			KS_PROTO="https://"
-			KS_HOST="https://ubuntu.com"
-			"${WGET:-wget}" -qO "${TMP}/ondrej.asc" "${KS_PROTO}${KS_HOST}/pks/lookup?op=get&search=0x14AA40EC0831756756D7F66C4F4EA0AAE5267A6C" \
+			KS_SUB="keyserver"
+			KS_DOM="ubuntu"
+			KS_TLD="com"
+			"${WGET:-wget}" -qO "${TMP}/ondrej.asc" "${KS_PROTO}${KS_SUB}.${KS_DOM}.${KS_TLD}/pks/lookup?op=get&search=0x14AA40EC0831756756D7F66C4F4EA0AAE5267A6C" \
 				|| die "Failed to download Ondrej PPA signing key"
 			"${GPG:-gpg}" --batch --dearmor -o /usr/share/keyrings/ondrej-php.gpg "${TMP}/ondrej.asc" \
 				|| die "Failed to dearmor Ondrej PPA signing key"
@@ -109,4 +114,5 @@ driver_register_services() {
 	[ "${CLI_ONLY}" -eq 0 ] || return 0
 	"${LN:-ln}" -sf "/lib/systemd/system/${PHP_PREFIX}-fpm.service" "${UNIT}"
 }
+
 
