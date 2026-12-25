@@ -106,9 +106,17 @@ driver_install_software() {
 	command -v phpenmod >/dev/null 2>&1 && phpenmod -v "${MAJOR_MINOR}" ALL >/dev/null 2>&1 || true
 
 	if [ "${CLI_ONLY}" -eq 0 ]; then
+		for OLD_UNIT in /lib/systemd/system/php*-fpm.service; do
+			[ -e "${OLD_UNIT}" ] || continue
+			OLD_SVC="$(basename "${OLD_UNIT}" .service)"
+			[ "${OLD_SVC}" = "${PHP_PREFIX}-fpm" ] && continue
+			"${RUN_SERVICE_COMMAND}" "${OLD_SVC}" stop >/dev/null 2>&1 || true
+			"${RUN_SERVICE_COMMAND}" "${OLD_SVC}" disable >/dev/null 2>&1 || true
+		done
 		"${LN:-ln}" -sf "/usr/sbin/${PHP_PREFIX}-fpm" /usr/sbin/php-fpm
 	fi
 }
+
 
 driver_register_services() {
 	[ "${CLI_ONLY}" -eq 0 ] || return 0
