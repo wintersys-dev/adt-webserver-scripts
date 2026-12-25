@@ -100,8 +100,8 @@ driver_install_software() {
 		"${PRINTF:-printf}" 'man-db man-db/auto-update boolean false\n' | debconf-set-selections >/dev/null 2>&1 || true
 	fi
 
-	"${NALA_WRAPPER}" install --no-install-recommends -o DPkg::Options::="--force-unsafe-io" -y ${PKGS}
-
+	"${NALA_WRAPPER}" install --no-install-recommends -o DPkg::Options::="--force-unsafe-io" -o DPkg::Options::="--force-confmiss" -y ${PKGS}
+	
 	command -v update-alternatives >/dev/null 2>&1 && update-alternatives --set php "/usr/bin/${PHP_PREFIX}" >/dev/null 2>&1 || true
 	command -v phpenmod >/dev/null 2>&1 && phpenmod -v "${MAJOR_MINOR}" ALL >/dev/null 2>&1 || true
 
