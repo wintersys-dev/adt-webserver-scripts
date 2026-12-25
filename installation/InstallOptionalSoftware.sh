@@ -51,15 +51,7 @@ then
 	${HOME}/application/InstallApplication.sh &
 	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 	then
-		#${HOME}/installation/InstallPHPBase.sh
-		#${HOME}/installation/InstallApplicationLanguage.sh
-		${HOME}/installation/InstallPHP.sh --manifest ${HOME}/installation/manifests/default.manifest --version ${PHP_VERSION} --extensions apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap,imagick
-		if [ "$(${HOME}/utilities/processing/RunServiceCommand.sh php${PHP_VERSION}-fpm status | /bin/grep 'active (running)')" != "" ]
-		then
-			/bin/touch ${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh
-		fi
-		#${HOME}/installation/InstallApplicationLanguageLibraries.sh
-		#${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh
+		${HOME}/installation/InstallApplicationLanguage.sh
 	fi
 	${HOME}/installation/InstallWebserver.sh
 elif [ "`/usr/bin/hostname | /bin/grep "^rp-"`" != "" ]
@@ -69,16 +61,7 @@ elif [ "`/usr/bin/hostname | /bin/grep "\-auth-"`" != "" ]
 then
 	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 	then
-		#${HOME}/installation/InstallPHPBase.sh
-		#${HOME}/installation/InstallApplicationLanguage.sh
-		#${HOME}/installation/InstallApplicationLanguageLibraries.sh
-		#${HOME}/application/configuration/ConfigureApplicationLanguageSettings.sh
-		${HOME}/installation/InstallPHP.sh --manifest ${HOME}/installation/manifests/default.manifest --version ${PHP_VERSION} --extensions apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap,imagick
-		
-		if [ "$(${HOME}/utilities/processing/RunServiceCommand.sh php${PHP_VERSION}-fpm status | /bin/grep 'active (running)')" != "" ]
-		then
-			/bin/touch ${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh
-		fi
+		${HOME}/installation/InstallApplicationLanguage.sh
 	fi
 	${HOME}/installation/InstallAuthenticator.sh
 fi
