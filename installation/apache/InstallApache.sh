@@ -3,7 +3,7 @@
 #: Purpose:     Modular Apache HTTP Server pluggable installer orchestrator
 #: Author:      Peter Winter
 #: Date:        25/12/2026
-#: Version:     1.5
+#: Version:     1.6
 set -eu
 umask 022
 
@@ -32,6 +32,8 @@ RUN_SERVICE_COMMAND="${RUN_SERVICE_COMMAND:-${HOME}/utilities/processing/RunServ
 
 DRIVER="nala"
 APACHE_VERSION=""
+APR_VERSION="1.7.5"
+APR_UTIL_VERSION="1.6.3"
 APACHE_PORT="80"
 BIND_ADDRESS="0.0.0.0"
 APACHE_USER="www-data"
@@ -58,18 +60,20 @@ APACHECTL_BIN="/usr/sbin/apache2ctl"
 usage() {
 	"${CAT:-cat}" <<EOF
 Usage: $0 [--driver nala|source] [--app NAME] [OPTIONS]
-  --driver DRIVER         nala or source (default: nala)
-  --webroot WEBROOT       webroot of the application (for example: /var/www/html/joomla)
-  --app NAME              App template in apps/ (e.g. static, joomla, wordpress, drupal, moodle)
-  --php-socket PATH       PHP-FPM Unix socket (auto-detected if omitted for PHP apps)
-  --version VERSION       Version number (required for source, e.g. 2.4.66)
-  --port PORT             HTTP port (default: 80)
-  --bind-address ADDRESS  Listen address (default: 0.0.0.0)
-  --user USER             Worker user (default: www-data)
-  --server-name NAME      Vhost ServerName (default: _)
-  --ssl-cert PATH         TLS fullchain cert (enables TLS 1.3 + HTTP/2)
-  --ssl-key PATH          TLS private key
-  --build-only            Compile and stage binary release only (for upgrades)
+  --driver DRIVER             nala or source (default: nala)
+  --webroot WEBROOT           webroot of the application (for example: /var/www/html/joomla)
+  --app NAME                  App template in apps/ (e.g. static, joomla, wordpress, drupal, moodle)
+  --php-socket PATH           PHP-FPM Unix socket (auto-detected if omitted for PHP apps)
+  --version VERSION           Apache version number (required for source, e.g. 2.4.66)
+  --apr-version VERSION       APR version for source builds (default: 1.7.5)
+  --apr-util-version VERSION  APR-Util version for source builds (default: 1.6.3)
+  --port PORT                 HTTP port (default: 80)
+  --bind-address ADDRESS      Listen address (default: 0.0.0.0)
+  --user USER                 Worker user (default: www-data)
+  --server-name NAME          Vhost ServerName (default: _)
+  --ssl-cert PATH             TLS fullchain cert (enables TLS 1.3 + HTTP/2)
+  --ssl-key PATH              TLS private key
+  --build-only                Compile and stage binary release only (for upgrades)
 EOF
 }
 
@@ -77,25 +81,26 @@ die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
 cleanup() { [ -n "${TMP:-}" ] && [ -d "${TMP}" ] && "${RM:-rm}" -rf "${TMP}"; }
 
-
 validate_arguments() {
 	while [ "$#" -gt 0 ]
 	do
 		case "$1" in
-			--driver)       [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
-			--webroot)      [ "$#" -ge 2 ] || die "Missing webroot"; WEBROOT="$2"; shift 2 ;;
-			--app)          [ "$#" -ge 2 ] || die "Missing app"; APACHE_APP="$2"; shift 2 ;;
-			--php-socket)   [ "$#" -ge 2 ] || die "Missing php-socket"; PHP_SOCKET="$2"; shift 2 ;;
-			--version)      [ "$#" -ge 2 ] || die "Missing version"; APACHE_VERSION="$2"; shift 2 ;;
-			--port)         [ "$#" -ge 2 ] || die "Missing port"; APACHE_PORT="$2"; shift 2 ;;
-			--bind-address) [ "$#" -ge 2 ] || die "Missing bind-address"; BIND_ADDRESS="$2"; shift 2 ;;
-			--user)         [ "$#" -ge 2 ] || die "Missing user"; APACHE_USER="$2"; shift 2 ;;
-			--server-name)  [ "$#" -ge 2 ] || die "Missing server-name"; SERVER_NAME="$2"; shift 2 ;;
-			--ssl-cert)     [ "$#" -ge 2 ] || die "Missing ssl-cert"; SSL_CERT="$2"; shift 2 ;;
-			--ssl-key)      [ "$#" -ge 2 ] || die "Missing ssl-key"; SSL_KEY="$2"; shift 2 ;;
-			--build-only)   BUILD_ONLY=1; shift 1 ;;
-			-h|--help)      usage; exit 0 ;;
-			*)              usage >&2; die "Unknown argument: $1" ;;
+			--driver)           [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
+			--webroot)          [ "$#" -ge 2 ] || die "Missing webroot"; WEBROOT="$2"; shift 2 ;;
+			--app)              [ "$#" -ge 2 ] || die "Missing app"; APACHE_APP="$2"; shift 2 ;;
+			--php-socket)       [ "$#" -ge 2 ] || die "Missing php-socket"; PHP_SOCKET="$2"; shift 2 ;;
+			--version)          [ "$#" -ge 2 ] || die "Missing version"; APACHE_VERSION="$2"; shift 2 ;;
+			--apr-version)      [ "$#" -ge 2 ] || die "Missing apr-version"; APR_VERSION="$2"; shift 2 ;;
+			--apr-util-version) [ "$#" -ge 2 ] || die "Missing apr-util-version"; APR_UTIL_VERSION="$2"; shift 2 ;;
+			--port)             [ "$#" -ge 2 ] || die "Missing port"; APACHE_PORT="$2"; shift 2 ;;
+			--bind-address)     [ "$#" -ge 2 ] || die "Missing bind-address"; BIND_ADDRESS="$2"; shift 2 ;;
+			--user)             [ "$#" -ge 2 ] || die "Missing user"; APACHE_USER="$2"; shift 2 ;;
+			--server-name)      [ "$#" -ge 2 ] || die "Missing server-name"; SERVER_NAME="$2"; shift 2 ;;
+			--ssl-cert)         [ "$#" -ge 2 ] || die "Missing ssl-cert"; SSL_CERT="$2"; shift 2 ;;
+			--ssl-key)          [ "$#" -ge 2 ] || die "Missing ssl-key"; SSL_KEY="$2"; shift 2 ;;
+			--build-only)       BUILD_ONLY=1; shift 1 ;;
+			-h|--help)          usage; exit 0 ;;
+			*)                  usage >&2; die "Unknown argument: $1" ;;
 		esac
 	done
 
@@ -113,6 +118,10 @@ validate_arguments() {
 	if [ -n "${APACHE_VERSION}" ]; then
 		case "${APACHE_VERSION}" in *[!0-9.]*|.*|*.|*..*) die "Invalid version: ${APACHE_VERSION}" ;; esac
 	fi
+	for V in "${APR_VERSION}" "${APR_UTIL_VERSION}"; do
+		case "${V}" in ""|*[!0-9.]*|.*|*.|*..*) die "Invalid APR/APR-Util version: ${V}" ;; esac
+	done
+
 	case "${APACHE_PORT}" in ""|*[!0-9]*|0*) die "Invalid port: ${APACHE_PORT}" ;; esac
 	[ "${#APACHE_PORT}" -gt 5 ] || [ "${APACHE_PORT}" -gt 65535 ] && die "Port out of range"
 
@@ -129,7 +138,6 @@ validate_arguments() {
 		[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php8.3-fpm.sock"
 	fi
 }
-
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 	ARCH="$("${UNAME}" -m)"
@@ -203,7 +211,6 @@ configure_software() {
 		SSL_LISTEN_DIRECTIVE="Listen ${BIND_ADDRESS}:443"
 	fi
 
-	# Apache ServerName takes a single hostname; extra names go into ServerAlias
 	PRIMARY_SERVER_NAME="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${AWK:-awk}" '{print $1}')"
 	EXTRA_NAMES="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${AWK:-awk}" '{$1=""; sub(/^[[:space:]]+/, ""); print}')"
 	if [ -n "${EXTRA_NAMES}" ]; then
@@ -225,6 +232,7 @@ configure_software() {
 	[ -f "${WEBROOT}/index.html" ] || "${PRINTF:-printf}" '<h1>Apache Ready</h1>\n' > "${WEBROOT}/index.html"
 	driver_configure_backend
 }
+
 apply_permissions() {
 	"${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
 	"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/snippets"
@@ -261,4 +269,5 @@ validate_arguments "$@"; check_environment; check_existing_installation; check_d
 prepare_environment; driver_acquire_software; driver_install_software
 [ "${BUILD_ONLY}" -eq 1 ] && exit 0
 configure_software; apply_permissions; register_services; activate_services; verify_installation
+
 
