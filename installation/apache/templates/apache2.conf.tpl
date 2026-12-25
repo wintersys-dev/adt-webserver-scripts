@@ -1,5 +1,6 @@
 ServerRoot "__CONFIGDIR__"
-PidFile /var/run/apache2/apache2.pid
+ServerName __PRIMARY_SERVER_NAME__
+PidFile /run/apache2/apache2.pid
 Timeout 60
 KeepAlive On
 MaxKeepAliveRequests 100
