@@ -85,6 +85,10 @@ driver_install_software() {
 
 	"${NALA_WRAPPER}" install --no-install-recommends -y ${PKGS}
 
+	command -v update-alternatives >/dev/null 2>&1 && update-alternatives --set php "/usr/bin/${PHP_PREFIX}" >/dev/null 2>&1 || true
+	command -v phpenmod >/dev/null 2>&1 && phpenmod -v "${MAJOR_MINOR}" ALL >/dev/null 2>&1 || true
+
+
 	if [ "${CLI_ONLY}" -eq 0 ]; then
 		"${LN:-ln}" -sf "/usr/sbin/${PHP_PREFIX}-fpm" /usr/sbin/php-fpm
 	fi
