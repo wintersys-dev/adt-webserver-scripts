@@ -4,6 +4,7 @@ LoadModule authz_host_module __APACHE_CURRENT_LINK__/modules/mod_authz_host.so
 LoadModule dir_module __APACHE_CURRENT_LINK__/modules/mod_dir.so
 LoadModule mime_module __APACHE_CURRENT_LINK__/modules/mod_mime.so
 LoadModule log_config_module __APACHE_CURRENT_LINK__/modules/mod_log_config.so
+LoadModule logio_module __APACHE_CURRENT_LINK__/modules/mod_logio.so
 LoadModule unixd_module __APACHE_CURRENT_LINK__/modules/mod_unixd.so
 LoadModule alias_module __APACHE_CURRENT_LINK__/modules/mod_alias.so
 LoadModule rewrite_module __APACHE_CURRENT_LINK__/modules/mod_rewrite.so
