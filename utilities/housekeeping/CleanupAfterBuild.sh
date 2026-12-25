@@ -39,7 +39,12 @@ extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 
 PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION')"
 
-if [ -d /etc/php ]
+if [ -d /etc/php ] && [ "${PHP_VERSION}" != "auto" ] && [ -n "${PHP_VERSION}" ]
 then
-	"${FIND}" /etc/php -mindepth 1 ! -regex "^/etc/php/${PHP_VERSION}\(/.*\)?" -delete
+	case "${PHP_VERSION}" in
+		[0-9]*.[0-9]*)
+			"${FIND}" /etc/php -mindepth 1 ! -regex "^/etc/php/${PHP_VERSION}\(/.*\)?" -delete
+			;;
+	esac
 fi
+
