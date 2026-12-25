@@ -80,99 +80,65 @@ driver_acquire_software() {
 
 
 driver_install_software() {
-        SRC_DIR="${TMP}/${NGINX_FLAVOR}-${NGINX_VERSION}"
-        [ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
+	SRC_DIR="${TMP}/php-${PHP_VERSION}"
+	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 
-        RELEASE_DIR="${NGINX_RELEASES_DIR}/${NGINX_FLAVOR}-${NGINX_VERSION}"
-        BUILD_LOG="${TMP}/nginx-build.log"
-        "${MKDIR:-mkdir}" -p "${RELEASE_DIR}"
+	RELEASE_DIR="${PHP_RELEASES_DIR}/php-${PHP_VERSION}"
+	CONFIG_BASE="/etc/php/${MAJOR_MINOR}"
+	BUILD_LOG="${TMP}/php-build.log"
+	"${MKDIR:-mkdir}" -p "${RELEASE_DIR}" "${CONFIG_BASE}/cli/conf.d" "${CONFIG_BASE}/fpm/pool.d" "${CONFIG_BASE}/fpm/conf.d"
 
-        BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
+	BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
 
-        log "Configuring and compiling ${NGINX_FLAVOR} ${NGINX_VERSION} using ${NGINX_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
-        if ! (
-                cd "${SRC_DIR}" || exit 1
-                set -- \
-                        --prefix="${RELEASE_DIR}" \
-                        --sbin-path="${RELEASE_DIR}/sbin/nginx" \
-                        --modules-path="${RELEASE_DIR}/modules" \
-                        --conf-path="${CONFIG_FILE}" \
-                        --error-log-path="${LOGDIR}/error.log" \
-                        --http-log-path="${LOGDIR}/access.log" \
-                        --pid-path=/run/nginx.pid \
-                        --lock-path=/run/lock/nginx.lock \
-                        --http-client-body-temp-path=/var/cache/nginx/client_temp \
-                        --http-proxy-temp-path=/var/cache/nginx/proxy_temp \
-                        --http-fastcgi-temp-path=/var/cache/nginx/fastcgi_temp \
-                        --http-uwsgi-temp-path=/var/cache/nginx/uwsgi_temp \
-                        --http-scgi-temp-path=/var/cache/nginx/scgi_temp \
-                        --user="${NGINX_USER}" \
-                        --group="${NGINX_USER}"
+	log "Configuring and compiling PHP ${PHP_VERSION} using ${PHP_MANIFEST_BUILD} (jobs: ${BUILD_JOBS})"
+	if ! (
+		cd "${SRC_DIR}" || exit 1
+		set -- \
+			--prefix="${RELEASE_DIR}" \
+			--sysconfdir="${CONFIG_BASE}" \
+			--with-config-file-path="${CONFIG_BASE}/cli" \
+			--with-config-file-scan-dir="${CONFIG_BASE}/cli/conf.d"
 
-                while IFS= read -r LINE || [ -n "${LINE}" ]
-                do
-                        LINE="$("${PRINTF:-printf}" '%s' "${LINE}" | "${SED:-sed}" -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
-                        [ -n "${LINE}" ] || continue
-                        case "${LINE}" in
-                                --with-cc-opt=*|--with-ld-opt=*)
-                                        KEY="${LINE%%=*}"
-                                        VAL="${LINE#*=}"
-                                        VAL="$("${PRINTF:-printf}" '%s' "${VAL}" | "${SED:-sed}" -e "s/^['\"]//" -e "s/['\"]$//")"
-                                        set -- "$@" "${KEY}=${VAL}"
-                                        ;;
-                                --add-module=*|--add-dynamic-module=*)
-                                        MOD_DIR="${LINE#*=}"
-                                        if [ -r "${MOD_DIR}/config" ]; then
-                                                set -- "$@" "${LINE}"
-                                        else
-                                                "${PRINTF:-printf}" "Skipping missing module directory: %s\n" "${MOD_DIR}"
-                                        fi
-                                        ;;
-                                *)
-                                        eval "set -- \"\$@\" ${LINE}"
-                                        ;;
-                        esac
-                done < "${NGINX_MANIFEST_FILE}"
+		while IFS= read -r LINE || [ -n "${LINE}" ]
+		do
+			LINE="$("${PRINTF:-printf}" '%s' "${LINE}" | "${SED:-sed}" -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+			[ -n "${LINE}" ] || continue
+			[ "${CLI_ONLY}" -eq 1 ] && case "${LINE}" in *fpm*) continue ;; esac
+			eval "set -- \"\$@\" ${LINE}"
+		done < "${PHP_MANIFEST_BUILD}"
 
-                ./configure "$@" >"${BUILD_LOG}" 2>&1 || exit 1
-                TOTAL_OBJS="$("${GREP:-grep}" -c '\.o:' objs/Makefile 2>/dev/null || "${PRINTF:-printf}" '240')"
-                "${PRINTF:-printf}" "Configure complete (%s objects); compiling...\n" "${TOTAL_OBJS}"
+		(
+			while :; do
+				sleep 30
+				[ -f "${BUILD_LOG}" ] && "${PRINTF:-printf}" "  ... still compiling PHP %s (%s log lines)\n" "${PHP_VERSION}" "$("${WC:-wc}" -l < "${BUILD_LOG}")"
+			done
+		) &
+		HEARTBEAT_PID=$!
+		trap 'kill "${HEARTBEAT_PID}" 2>/dev/null || true' EXIT
 
-                stdbuf -oL -eL "${MAKE:-make}" -j"${BUILD_JOBS}" 2>&1 \
-                        | stdbuf -oL "${AWK:-awk}" -v logf="${BUILD_LOG}" -v total="${TOTAL_OBJS}" '
-                                {
-                                        print $0 >> logf
-                                        fflush(logf)
-                                }
-                                / -o objs\/.*\.o / {
-                                        done++
-                                        pct = int((done * 100) / total)
-                                        if (pct > 100) pct = 100
-                                        if (pct >= last + 20 || pct == 100) {
-                                                printf "[%3d%%] Compiled %d / %d objects\n", pct, done, total
-                                                fflush()
-                                                system("")
-                                                last = pct
-                                        }
-                                }
-                        '
+		./configure "$@" >"${BUILD_LOG}" 2>&1 || exit 1
+		"${MAKE:-make}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
+		"${MAKE:-make}" install >>"${BUILD_LOG}" 2>&1 || exit 1
+	)
+	then
+		"${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
+		die "PHP source compilation failed"
+	fi
 
-                # Ensure the binary was actually produced inside the POSIX pipeline
-                [ -x objs/nginx ] || exit 1
+	install_pecl_extensions
 
-                "${PRINTF:-printf}" "Installing compiled binaries...\n"
-                "${MAKE:-make}" install >>"${BUILD_LOG}" 2>&1 || exit 1
-        )
-        then
-                "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
-                die "${NGINX_FLAVOR} source compilation failed"
-        fi
+	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
+	"${LN:-ln}" -sfn "${RELEASE_DIR}" "${PHP_CURRENT_LINK}"
+	"${LN:-ln}" -sfn "${PHP_CURRENT_LINK}/bin/php" "${PHP_BIN}"
 
-        "${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
-        "${LN:-ln}" -sfn "${RELEASE_DIR}" "${NGINX_CURRENT_LINK}"
-        "${LN:-ln}" -sfn "${NGINX_CURRENT_LINK}/sbin/nginx" "${NGINX_BIN}"
+	if [ "${CLI_ONLY}" -eq 0 ]; then
+		"${LN:-ln}" -sfn "${PHP_CURRENT_LINK}/sbin/php-fpm" "/usr/sbin/${PHP_PREFIX}-fpm"
+		"${LN:-ln}" -sfn "${PHP_CURRENT_LINK}/sbin/php-fpm" /usr/sbin/php-fpm
+		[ -f "${CONFIG_BASE}/php-fpm.conf" ] || "${CP:-cp}" "${CONFIG_BASE}/php-fpm.conf.default" "${CONFIG_BASE}/php-fpm.conf"
+		"${SED:-sed}" -i "s|^include=.*|include=${CONFIG_BASE}/fpm/pool.d/*.conf|" "${CONFIG_BASE}/php-fpm.conf"
+		[ -f "${CONFIG_BASE}/fpm/pool.d/www.conf" ] || "${CP:-cp}" "${CONFIG_BASE}/php-fpm.d/www.conf.default" "${CONFIG_BASE}/fpm/pool.d/www.conf"
+	fi
 }
-
 
 driver_configure_backend() {
         if [ ! -f "${CONFIGDIR}/mime.types" ] && [ -f "${NGINX_CURRENT_LINK}/conf/mime.types" ]; then
