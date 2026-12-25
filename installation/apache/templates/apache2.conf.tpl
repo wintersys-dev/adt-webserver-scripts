@@ -18,7 +18,7 @@ LogLevel warn
 IncludeOptional __CONFIGDIR__/mods-enabled/*.load
 IncludeOptional __CONFIGDIR__/mods-enabled/*.conf
 
-LogFormat "%h %l %u %t \"%r\" %>s %O \"%{Referer}i\" \"%{User-Agent}i\"" combined
+LogFormat "%h %l %u %t \"%r\" %>s %b \"%{Referer}i\" \"%{User-Agent}i\"" combined
 CustomLog "__LOGDIR__/access.log" combined
 
 ServerTokens Prod
