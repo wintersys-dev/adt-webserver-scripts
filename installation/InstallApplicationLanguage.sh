@@ -43,6 +43,7 @@ fi
 
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+store_config_value_script="${HOME}/utilities/config/StoreConfigValue.sh"
 install_application_language_script="${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh"
 
 if [ "$("${check_config_value_script}" APPLICATIONLANGUAGE:PHP)" = "1" ]
@@ -65,8 +66,15 @@ then
 		--version "${PHP_VERSION}" \
 		--extensions "${ALL_EXTENSIONS}" \
 		--listen /run/php/php-fpm.sock
+
+	if [ "${PHP_VERSION}" = "auto" ] && [ -x "${store_config_value_script}" ]
+	then
+		RESOLVED_PHP_VERSION="$(/usr/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || true)"
+		[ -n "${RESOLVED_PHP_VERSION}" ] && "${store_config_value_script}" "PHPVERSION:${RESOLVED_PHP_VERSION}"
+	fi
 fi
 
-#"${MKDIR:-mkdir}" -p "$("${DIRNAME:-dirname}" "${install_application_language_script}")"
+
+"${MKDIR:-mkdir}" -p "$("${DIRNAME:-dirname}" "${install_application_language_script}")"
 "${TOUCH:-touch}" "${install_application_language_script}"
 
