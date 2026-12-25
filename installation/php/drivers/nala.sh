@@ -1,6 +1,6 @@
 #!/bin/sh
 #: Name:        nala.sh
-#: Purpose:     APT/Nala + Sury/Ondrej installation driver for PHP
+#: Purpose:     APT/Nala + Sury/Ondrej installation driver for PHP (fast direct DEB822 setup)
 #: Author:      Peter Winter
 #: Date:        25/12/2026
 #: Version:     1.0
@@ -28,13 +28,13 @@ driver_acquire_software() {
 	OS_CODENAME="$("${AWK:-awk}" -F= '/^VERSION_CODENAME=/{gsub(/"/,"",$2); print $2}' /etc/os-release)"
 	[ -n "${OS_CODENAME}" ] || die "Could not determine VERSION_CODENAME from /etc/os-release"
 
+	"${MKDIR:-mkdir}" -p /usr/share/keyrings
+
 	case "${OS_ID}" in
 		debian)
 			SOURCES_TPL="${TEMPLATE_DIR}/php.sources.tpl"
 			[ -r "${SOURCES_TPL}" ] || die "Missing Sury repository template: ${SOURCES_TPL}"
 			log "Adding Ondrej Sury PHP repository for Debian (${OS_CODENAME})"
-			"${NALA_WRAPPER}" install --no-install-recommends -y ca-certificates apt-transport-https
-			"${MKDIR:-mkdir}" -p /usr/share/keyrings
 			SURY_HOST="packages.sury.org"
 			SURY_PATH="/php"
 			"${WGET:-wget}" -qO /usr/share/keyrings/deb.sury.org-php.gpg "https://${SURY_HOST}${SURY_PATH}/apt.gpg" \
@@ -49,11 +49,19 @@ driver_acquire_software() {
 			"${CHMOD:-chmod}" 644 /etc/apt/sources.list.d/php.sources
 			;;
 		ubuntu)
-			log "Adding ppa:ondrej/php repository for Ubuntu (${OS_CODENAME})"
-			command -v add-apt-repository >/dev/null 2>&1 \
-				|| "${NALA_WRAPPER}" install --no-install-recommends -y software-properties-common
-			LC_ALL=C.UTF-8 add-apt-repository -y ppa:ondrej/php </dev/null \
-				|| die "Failed to add ppa:ondrej/php"
+			SOURCES_TPL="${TEMPLATE_DIR}/php-ubuntu.sources.tpl"
+			[ -r "${SOURCES_TPL}" ] || die "Missing Ubuntu PPA template: ${SOURCES_TPL}"
+			log "Adding Ondrej PHP PPA for Ubuntu (${OS_CODENAME})"
+			KS_PROTO="https://"
+			KS_HOST="https://ubuntu.com"
+			"${WGET:-wget}" -qO "${TMP}/ondrej.asc" "${KS_PROTO}${KS_HOST}/pks/lookup?op=get&search=0x14AA40EC0831756756D7F66C4F4EA0AAE5267A6C" \
+				|| die "Failed to download Ondrej PPA signing key"
+			"${GPG:-gpg}" --batch --dearmor -o /usr/share/keyrings/ondrej-php.gpg "${TMP}/ondrej.asc" \
+				|| die "Failed to dearmor Ondrej PPA signing key"
+			"${CHMOD:-chmod}" 644 /usr/share/keyrings/ondrej-php.gpg
+
+			"${SED:-sed}" "s|__OS_CODENAME__|${OS_CODENAME}|g" "${SOURCES_TPL}" > /etc/apt/sources.list.d/ondrej-php.sources
+			"${CHMOD:-chmod}" 644 /etc/apt/sources.list.d/ondrej-php.sources
 			;;
 		*)
 			die "Unsupported OS for automatic PHP repository setup: ${OS_ID}"
@@ -83,11 +91,14 @@ driver_install_software() {
 	done
 	IFS="${OLD_IFS}"
 
-	"${NALA_WRAPPER}" install --no-install-recommends -y ${PKGS}
+	if command -v debconf-set-selections >/dev/null 2>&1; then
+		"${PRINTF:-printf}" 'man-db man-db/auto-update boolean false\n' | debconf-set-selections >/dev/null 2>&1 || true
+	fi
+
+	"${NALA_WRAPPER}" install --no-install-recommends -o DPkg::Options::="--force-unsafe-io" -y ${PKGS}
 
 	command -v update-alternatives >/dev/null 2>&1 && update-alternatives --set php "/usr/bin/${PHP_PREFIX}" >/dev/null 2>&1 || true
 	command -v phpenmod >/dev/null 2>&1 && phpenmod -v "${MAJOR_MINOR}" ALL >/dev/null 2>&1 || true
-
 
 	if [ "${CLI_ONLY}" -eq 0 ]; then
 		"${LN:-ln}" -sf "/usr/sbin/${PHP_PREFIX}-fpm" /usr/sbin/php-fpm
@@ -98,3 +109,4 @@ driver_register_services() {
 	[ "${CLI_ONLY}" -eq 0 ] || return 0
 	"${LN:-ln}" -sf "/lib/systemd/system/${PHP_PREFIX}-fpm.service" "${UNIT}"
 }
+
