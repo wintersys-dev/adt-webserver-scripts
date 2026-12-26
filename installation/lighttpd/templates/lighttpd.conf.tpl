@@ -1,17 +1,4 @@
-server.modules = (
-    "mod_indexfile",
-    "mod_access",
-    "mod_alias",
-    "mod_redirect",
-    "mod_rewrite",
-    "mod_setenv",
-    "mod_fastcgi",
-    "mod_deflate",
-    "mod_expire",
-    "mod_accesslog",
-    "mod_dirlisting",
-    "mod_staticfile"
-)
+include "__CONFIGDIR__/snippets/modules.conf"
 
 server.document-root        = "__WEBROOT__"
 server.upload-dirs          = ( "/var/cache/lighttpd/uploads" )
@@ -69,6 +56,7 @@ deflate.mimetypes           = (
 
 # Virtual Hosts
 include "__CONFIGDIR__/conf-enabled/*.conf"
+
 
 
 
