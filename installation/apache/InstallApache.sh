@@ -3,7 +3,7 @@
 #: Purpose:     Modular Apache HTTP Server pluggable installer orchestrator (nala + source)
 #: Author:      Peter Winter
 #: Date:        26/12/2026
-#: Version:     2.2
+#: Version:     2.3
 set -eu
 umask 022
 
@@ -50,7 +50,9 @@ BUILD_ONLY=0
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
 TEMPLATE_DIR="${TEMPLATE_DIR:-${SCRIPT_DIR}/templates}"
+MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
 APP_DIR="${APP_DIR:-${SCRIPT_DIR}/apps}"
+APACHE_MODULES_MANIFEST="${APACHE_MODULES_MANIFEST:-${MANIFEST_DIR}/modules.manifest}"
 UNIT="/etc/systemd/system/apache2.service"
 TMP="/var/tmp/apache-install-$$"
 ARCH=""
@@ -120,8 +122,6 @@ validate_arguments() {
 
 	APP_TEMPLATE="${APP_DIR}/${APACHE_APP}.conf"
 	[ -r "${APP_TEMPLATE}" ] || die "Unsupported app profile: ${APACHE_APP} (missing ${APP_TEMPLATE})"
-
-	APACHE_MODULES_MANIFEST="${APACHE_MODULES_MANIFEST:-${SCRIPT_DIR}/manifests/modules.manifest}"
 	[ -r "${APACHE_MODULES_MANIFEST}" ] || die "Missing Apache modules manifest: ${APACHE_MODULES_MANIFEST}"
 
 	for TPL in apache2.conf.tpl ssl-hardened.conf vhost-http.conf.tpl vhost-https.conf.tpl
@@ -165,7 +165,6 @@ validate_arguments() {
 		esac
 	fi
 }
-
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 	ARCH="$("${UNAME}" -m)"
@@ -286,7 +285,15 @@ configure_software() {
 	render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
 
 	if [ "${DRIVER}" = "source" ]; then
-		"${CP:-cp}" "${TEMPLATE_DIR}/source-modules.load.tpl" "${CONFIGDIR}/snippets/modules.conf"
+		{
+			"${PRINTF:-printf}" 'LoadModule unixd_module modules/mod_unixd.so\n'
+			"${PRINTF:-printf}" 'LoadModule log_config_module modules/mod_log_config.so\n'
+			while IFS= read -r MOD || [ -n "${MOD}" ]; do
+				MOD="$("${PRINTF:-printf}" '%s' "${MOD}" | "${SED:-sed}" -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+				[ -n "${MOD}" ] || continue
+				"${PRINTF:-printf}" 'LoadModule %s_module modules/mod_%s.so\n' "${MOD}" "${MOD}"
+			done < "${APACHE_MODULES_MANIFEST}"
+		} > "${CONFIGDIR}/snippets/modules.conf"
 	else
 		"${CAT:-cat}" > "${CONFIGDIR}/snippets/modules.conf" <<'EOF'
 IncludeOptional /etc/apache2/mods-enabled/*.load
@@ -343,7 +350,6 @@ validate_arguments "$@"; check_environment; check_existing_installation; check_d
 prepare_environment; driver_acquire_software; driver_install_software
 [ "${BUILD_ONLY}" -eq 1 ] && exit 0
 configure_software; apply_permissions; register_services; activate_services; verify_installation
-
 
 
 
