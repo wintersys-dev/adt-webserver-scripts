@@ -165,7 +165,9 @@ ExecReload=/bin/kill -USR2 \$MAINPID
 WantedBy=multi-user.target
 EOF
 	"${CHMOD:-chmod}" 644 "${UNIT}"
+	"${LN:-ln}" -sf "${UNIT}" "/etc/systemd/system/${PHP_PREFIX}-fpm.service"
 }
+
 
 
 
