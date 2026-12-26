@@ -1,4 +1,5 @@
 ServerRoot "__CONFIGDIR__"
+ServerName localhost
 PidFile /run/apache2/apache2.pid
 Mutex file:/run/apache2 default
 
