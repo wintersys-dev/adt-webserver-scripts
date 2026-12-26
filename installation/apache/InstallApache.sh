@@ -329,7 +329,12 @@ register_services() {
 
 activate_services() {
 	log "Validating configuration and starting Apache"
-	"${APACHE_BIN}" -f "${CONFIGDIR}/apache2.conf" -t || die "Configuration test failed"
+	if command -v apache2ctl >/dev/null 2>&1; then
+		apache2ctl -t || die "Configuration test failed"
+	else
+		"${APACHE_BIN}" -f "${CONFIGDIR}/apache2.conf" -t || die "Configuration test failed"
+	fi
+
 	if ! "${RUN_SERVICE_COMMAND}" apache2 restart; then
 		"${JOURNALCTL}" -u apache2.service -n 50 --no-pager >&2 || true
 		die "Apache failed to start."
@@ -339,10 +344,15 @@ activate_services() {
 verify_installation() {
 	log "Verifying Apache installation"
 	"${APACHE_BIN}" -v
-	"${APACHE_BIN}" -f "${CONFIGDIR}/apache2.conf" -t
+	if command -v apache2ctl >/dev/null 2>&1; then
+		apache2ctl -t
+	else
+		"${APACHE_BIN}" -f "${CONFIGDIR}/apache2.conf" -t
+	fi
 	"${RUN_SERVICE_COMMAND}" apache2 is-active >/dev/null 2>&1 || die "apache2 service is not active."
 	"${PRINTF:-printf}" "Apache (%s / app: %s) ready on %s\n" "${DRIVER}" "${APACHE_APP}" "${LISTEN_DIRECTIVE}"
 }
+
 
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
