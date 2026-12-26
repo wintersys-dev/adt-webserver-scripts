@@ -1,9 +1,9 @@
 #!/bin/sh
 #: Name:        InstallLighttpd.sh
-#: Purpose:     Modular Lighttpd pluggable installer orchestrator
+#: Purpose:     Modular Lighttpd pluggable installer orchestrator (nala + source)
 #: Author:      Peter Winter
-#: Date:        25/12/2026
-#: Version:     1.6
+#: Date:        26/12/2026
+#: Version:     2.2
 set -eu
 umask 022
 
@@ -28,47 +28,56 @@ GROUPADD="${GROUPADD:-$(command -v groupadd 2>/dev/null || "${PRINTF:-printf}" '
 USERADD="${USERADD:-$(command -v useradd 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/useradd')}"
 JOURNALCTL="${JOURNALCTL:-$(command -v journalctl 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/journalctl')}"
 NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
+OPENSSL="${OPENSSL:-$(command -v openssl 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/openssl')}"
 RUN_SERVICE_COMMAND="${RUN_SERVICE_COMMAND:-${HOME}/utilities/processing/RunServiceCommand.sh}"
 
 DRIVER="nala"
+WEBROOT="/var/www/html"
+LIGHTTPD_APP="joomla"
+PHP_SOCKET=""
+PHP_FASTCGI_TARGET=""
 LIGHTTPD_VERSION=""
-LIGHTTPD_PORT="80"
+LIGHTTPD_PORT=80
 BIND_ADDRESS="0.0.0.0"
 LIGHTTPD_USER="www-data"
-LIGHTTPD_APP="static"
-PHP_SOCKET=""
+SERVER_NAME="_"
 SSL_CERT=""
 SSL_KEY=""
-SERVER_NAME="_"
 BUILD_ONLY=0
 
-DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/lighttpd/drivers}"
-APP_DIR="${APP_DIR:-${HOME}/installation/lighttpd/apps}"
-TEMPLATE_DIR="${TEMPLATE_DIR:-${HOME}/installation/lighttpd/templates}"
-WEBROOT="/var/www/html"
-LOGDIR="/var/log/lighttpd"
-CONFIGDIR="/etc/lighttpd"
-CONFIG_FILE="${CONFIGDIR}/lighttpd.conf"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
+TEMPLATE_DIR="${TEMPLATE_DIR:-${SCRIPT_DIR}/templates}"
+APP_DIR="${APP_DIR:-${SCRIPT_DIR}/apps}"
 UNIT="/etc/systemd/system/lighttpd.service"
 TMP="/var/tmp/lighttpd-install-$$"
 ARCH=""
+
 LIGHTTPD_BIN="/usr/sbin/lighttpd"
+CONFIGDIR="/etc/lighttpd"
+LOGDIR="/var/log/lighttpd"
+
+LIGHTTPD_MAX_CONNECTIONS=1024
+LIGHTTPD_MAX_FDS=2048
+LIGHTTPD_MAX_WORKERS=0
 
 usage() {
 	"${CAT:-cat}" <<EOF
-Usage: $0 [--driver nala|source] [--app NAME] [OPTIONS]
+Usage: $0 [--driver nala|source] [OPTIONS]
   --driver DRIVER         nala or source (default: nala)
-  --webroot WEBROOT       webroot of the application (for example: /var/www/html/joomla)
-  --app NAME              App template in apps/ (e.g. static, joomla, wordpress, drupal, moodle)
-  --php-socket PATH       PHP-FPM Unix socket (auto-detected if omitted for PHP apps)
-  --version VERSION       Version number (required for source, e.g. 1.4.82)
+  --webroot PATH          Default: /var/www/html
+  --app APP               Application routing profile: joomla, wordpress, drupal, moodle, static (default: joomla)
+  --php-socket TARGET     PHP-FPM socket (/run/php/php-fpm.sock) or TCP addr:port (127.0.0.1:9000)
+  --php-listen TARGET     Alias for --php-socket
+  --version VERSION       Required for source driver (e.g. 1.4.82)
   --port PORT             HTTP port (default: 80)
-  --bind-address ADDRESS  Listen address (default: 0.0.0.0)
+  --bind-address IP       Bind address (default: 0.0.0.0)
   --user USER             Worker user (default: www-data)
-  --server-name NAME      Vhost host match (default: _)
-  --ssl-cert PATH         TLS fullchain cert (enables TLS 1.3 + HTTP/2)
-  --ssl-key PATH          TLS private key
+  --server-name NAME      ServerName value (default: _)
+  --ssl-cert PATH         SSL certificate path (enables HTTPS)
+  --ssl-key PATH          SSL private key path
   --build-only            Compile and stage binary release only (for upgrades)
+  -h, --help              Show help
 EOF
 }
 
@@ -80,18 +89,18 @@ validate_arguments() {
 	while [ "$#" -gt 0 ]
 	do
 		case "$1" in
-			--driver)                [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
-			--webroot)               [ "$#" -ge 2 ] || die "Missing webroot"; WEBROOT="$2"; shift 2 ;;
-			--app)                   [ "$#" -ge 2 ] || die "Missing app"; LIGHTTPD_APP="$2"; shift 2 ;;
+			--driver)                  [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
+			--webroot)                 [ "$#" -ge 2 ] || die "Missing webroot"; WEBROOT="$2"; shift 2 ;;
+			--app)                     [ "$#" -ge 2 ] || die "Missing app"; LIGHTTPD_APP="$2"; shift 2 ;;
 			--php-socket|--php-listen) [ "$#" -ge 2 ] || die "Missing php-socket"; PHP_SOCKET="$2"; shift 2 ;;
-			--version)               [ "$#" -ge 2 ] || die "Missing version"; LIGHTTPD_VERSION="$2"; shift 2 ;;
-			--port)                  [ "$#" -ge 2 ] || die "Missing port"; LIGHTTPD_PORT="$2"; shift 2 ;;
-			--bind-address)          [ "$#" -ge 2 ] || die "Missing bind-address"; BIND_ADDRESS="$2"; shift 2 ;;
-			--user)                  [ "$#" -ge 2 ] || die "Missing user"; LIGHTTPD_USER="$2"; shift 2 ;;
-			--server-name)           [ "$#" -ge 2 ] || die "Missing server-name"; SERVER_NAME="$2"; shift 2 ;;
-			--ssl-cert)              [ "$#" -ge 2 ] || die "Missing ssl-cert"; SSL_CERT="$2"; shift 2 ;;
-			--ssl-key)               [ "$#" -ge 2 ] || die "Missing ssl-key"; SSL_KEY="$2"; shift 2 ;;
-			--build-only)            BUILD_ONLY=1; shift 1 ;;
+			--version)                 [ "$#" -ge 2 ] || die "Missing version"; LIGHTTPD_VERSION="$2"; shift 2 ;;
+			--port)                    [ "$#" -ge 2 ] || die "Missing port"; LIGHTTPD_PORT="$2"; shift 2 ;;
+			--bind-address)            [ "$#" -ge 2 ] || die "Missing bind-address"; BIND_ADDRESS="$2"; shift 2 ;;
+			--user)                    [ "$#" -ge 2 ] || die "Missing user"; LIGHTTPD_USER="$2"; shift 2 ;;
+			--server-name)             [ "$#" -ge 2 ] || die "Missing server-name"; SERVER_NAME="$2"; shift 2 ;;
+			--ssl-cert)                [ "$#" -ge 2 ] || die "Missing ssl-cert"; SSL_CERT="$2"; shift 2 ;;
+			--ssl-key)                 [ "$#" -ge 2 ] || die "Missing ssl-key"; SSL_KEY="$2"; shift 2 ;;
+			--build-only)              BUILD_ONLY=1; shift 1 ;;
 			-h|--help)               usage; exit 0 ;;
 			*)                       usage >&2; die "Unknown argument: $1" ;;
 		esac
@@ -162,11 +171,10 @@ check_environment() {
 }
 
 check_existing_installation() {
-	log "Checking existing installations (service: lighttpd, driver: ${DRIVER})"
+	log "Checking existing installations (lighttpd, driver: ${DRIVER})"
 	if [ "${BUILD_ONLY}" -eq 0 ]; then
 		[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
-		"${RUN_SERVICE_COMMAND}" lighttpd is-active >/dev/null 2>&1 && die "Lighttpd service already running."
-		[ ! -f "${CONFIG_FILE}" ] || [ -L "${CONFIG_FILE}" ] || die "Existing config: ${CONFIG_FILE}"
+		[ ! -x "${LIGHTTPD_BIN}" ] || die "Lighttpd is already installed at ${LIGHTTPD_BIN}."
 	fi
 	driver_check_existing
 }
@@ -180,10 +188,11 @@ check_dependencies() {
 		"${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Prerequisite install failed"
 	fi
 
-	for CMD in "${GREP:-grep}" "${AWK:-awk}" "${SED:-sed}" "${FIND:-find}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${LN:-ln}" "${RM:-rm}" "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${GROUPADD}" "${USERADD}" "${JOURNALCTL}" "${NPROC}"
+	for CMD in "${GREP:-grep}" "${AWK:-awk}" "${SED:-sed}" "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${GROUPADD}" "${USERADD}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${LN:-ln}" "${RM:-rm}" "${WGET:-wget}" "${JOURNALCTL}" "${NPROC}" "${OPENSSL}"
 	do
 		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
 	done
+
 	driver_check_dependencies
 }
 
@@ -191,6 +200,34 @@ prepare_environment() {
 	"${MKDIR:-mkdir}" -p "${TMP}" && "${CHMOD:-chmod}" 700 "${TMP}"
 	"${GETENT}" group "${LIGHTTPD_USER}" >/dev/null 2>&1 || "${GROUPADD}" --system "${LIGHTTPD_USER}"
 	"${ID:-id}" "${LIGHTTPD_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${LIGHTTPD_USER}" --home-dir /nonexistent --shell /usr/sbin/nologin "${LIGHTTPD_USER}"
+	"${MKDIR:-mkdir}" -p "${WEBROOT}" "${LOGDIR}" "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/snippets" /var/cache/lighttpd/compress /run/lighttpd
+}
+
+resolve_auto_sizing() {
+	TOTAL_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo 2>/dev/null || true)"
+	[ -n "${TOTAL_MB}" ] && [ "${TOTAL_MB}" -gt 0 ] || TOTAL_MB=1024
+
+	CPU_CORES="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
+	[ -n "${CPU_CORES}" ] && [ "${CPU_CORES}" -gt 0 ] || CPU_CORES=1
+
+	if [ "${TOTAL_MB}" -le 1536 ]; then
+		LIGHTTPD_MAX_CONNECTIONS=1024
+	elif [ "${TOTAL_MB}" -le 4096 ]; then
+		LIGHTTPD_MAX_CONNECTIONS=4096
+	else
+		LIGHTTPD_MAX_CONNECTIONS=8192
+	fi
+
+	LIGHTTPD_MAX_FDS=$((LIGHTTPD_MAX_CONNECTIONS * 2))
+
+	if [ "${CPU_CORES}" -le 1 ]; then
+		LIGHTTPD_MAX_WORKERS=0
+	else
+		LIGHTTPD_MAX_WORKERS=$((CPU_CORES / 2))
+		[ "${LIGHTTPD_MAX_WORKERS}" -gt 4 ] && LIGHTTPD_MAX_WORKERS=4
+	fi
+
+	log "Auto-sized Lighttpd (${TOTAL_MB}MB RAM, ${CPU_CORES} vCPU): max-connections=${LIGHTTPD_MAX_CONNECTIONS}, max-fds=${LIGHTTPD_MAX_FDS}, max-worker=${LIGHTTPD_MAX_WORKERS}"
 }
 
 render_template() {
@@ -199,10 +236,14 @@ render_template() {
 	SEP="$("${PRINTF:-printf}" '\001')"
 	"${SED:-sed}" \
 		-e "s${SEP}__LIGHTTPD_USER__${SEP}${LIGHTTPD_USER}${SEP}g" \
+		-e "s${SEP}__LIGHTTPD_MAX_CONNECTIONS__${SEP}${LIGHTTPD_MAX_CONNECTIONS}${SEP}g" \
+		-e "s${SEP}__LIGHTTPD_MAX_FDS__${SEP}${LIGHTTPD_MAX_FDS}${SEP}g" \
+		-e "s${SEP}__LIGHTTPD_MAX_WORKERS__${SEP}${LIGHTTPD_MAX_WORKERS}${SEP}g" \
 		-e "s${SEP}__LOGDIR__${SEP}${LOGDIR}${SEP}g" \
 		-e "s${SEP}__CONFIGDIR__${SEP}${CONFIGDIR}${SEP}g" \
-		-e "s${SEP}__BIND_DIRECTIVE__${SEP}${BIND_DIRECTIVE}${SEP}g" \
-		-e "s${SEP}__HOST_CONDITION__${SEP}${HOST_CONDITION}${SEP}g" \
+		-e "s${SEP}__PORT__${SEP}${LIGHTTPD_PORT}${SEP}g" \
+		-e "s${SEP}__BIND_LINE__${SEP}${BIND_LINE}${SEP}g" \
+		-e "s${SEP}__SERVER_NAME_LINE__${SEP}${SERVER_NAME_LINE}${SEP}g" \
 		-e "s${SEP}__WEBROOT__${SEP}${WEBROOT}${SEP}g" \
 		-e "s${SEP}__SSL_CERT__${SEP}${SSL_CERT}${SEP}g" \
 		-e "s${SEP}__SSL_KEY__${SEP}${SSL_KEY}${SEP}g" \
@@ -212,43 +253,40 @@ render_template() {
 }
 
 configure_software() {
+	resolve_auto_sizing
+
+	[ "${BIND_ADDRESS}" = "0.0.0.0" ] && BIND_LINE="" || BIND_LINE="server.bind                 = \"${BIND_ADDRESS}\""
+
+	if [ "${SERVER_NAME}" = "_" ]; then
+		SERVER_NAME_LINE="# Default wildcard catch-all host"
+	else
+		PRIMARY_HOST="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${AWK:-awk}" '{print $1}')"
+		SERVER_NAME_LINE="server.name                 = \"${PRIMARY_HOST}\""
+	fi
+
 	log "Writing shared Lighttpd configuration (app: ${LIGHTTPD_APP})"
-	"${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/snippets" "${WEBROOT}" "${LOGDIR}" /var/cache/lighttpd/uploads /var/run/lighttpd
-	"${RM:-rm}" -f "${CONFIG_FILE}" "${CONFIGDIR}/conf-enabled/"*.conf
+	render_template "${TEMPLATE_DIR}/lighttpd.conf.tpl" "${CONFIGDIR}/lighttpd.conf"
 
-	if [ "${BIND_ADDRESS}" = "0.0.0.0" ]; then
-		BIND_DIRECTIVE="server.port = ${LIGHTTPD_PORT}"
-	else
-		BIND_DIRECTIVE="server.bind = \"${BIND_ADDRESS}\"\nserver.port = ${LIGHTTPD_PORT}"
-	fi
-
-	if [ "${SERVER_NAME}" = "_" ] || [ -z "${SERVER_NAME}" ]; then
-		HOST_CONDITION='=~ ".*"'
-	else
-		REGEX_HOSTS="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${SED:-sed}" -e 's/\./\\./g' -e 's/[[:space:]]\+/|/g')"
-		HOST_CONDITION="=~ \"^(${REGEX_HOSTS})(:[0-9]+)?$\""
-	fi
-
-	render_template "${TEMPLATE_DIR}/lighttpd.conf.tpl" "${CONFIG_FILE}"
 	"${CP:-cp}" "${TEMPLATE_DIR}/ssl-hardened.conf" "${CONFIGDIR}/snippets/ssl-hardened.conf"
 	render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
 
-	if [ -n "${SSL_CERT}" ] && [ -n "${SSL_KEY}" ]; then
+	"${RM:-rm}" -f "${CONFIGDIR}"/conf-enabled/*.conf
+	if [ -n "${SSL_CERT}" ]; then
 		render_template "${TEMPLATE_DIR}/vhost-https.conf.tpl" "${CONFIGDIR}/conf-enabled/10-vhost.conf"
 	else
 		render_template "${TEMPLATE_DIR}/vhost-http.conf.tpl" "${CONFIGDIR}/conf-enabled/10-vhost.conf"
 	fi
 
-	[ -f "${WEBROOT}/index.html" ] || "${PRINTF:-printf}" '<h1>Lighttpd Ready</h1>\n' > "${WEBROOT}/index.html"
-	driver_configure_backend
+	if [ ! -f "${WEBROOT}/index.html" ] && [ ! -f "${WEBROOT}/index.php" ]; then
+		"${PRINTF:-printf}" '<h1>It works! (lighttpd / %s / %s)</h1>\n' "${DRIVER}" "${LIGHTTPD_APP}" > "${WEBROOT}/index.html"
+	fi
 }
 
 apply_permissions() {
+	"${CHOWN:-chown}" -R "${LIGHTTPD_USER}:${LIGHTTPD_USER}" "${WEBROOT}" "${LOGDIR}" /var/cache/lighttpd /run/lighttpd
 	"${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
 	"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/snippets"
-	"${CHMOD:-chmod}" 644 "${CONFIG_FILE}" "${CONFIGDIR}/conf-enabled/"*.conf "${CONFIGDIR}/snippets/"*.conf
-	"${CHOWN:-chown}" -R "${LIGHTTPD_USER}:${LIGHTTPD_USER}" "${LOGDIR}" /var/cache/lighttpd /var/run/lighttpd "${WEBROOT}"
-	"${CHMOD:-chmod}" 750 "${LOGDIR}" && "${CHMOD:-chmod}" 755 "${WEBROOT}"
+	"${CHMOD:-chmod}" 644 "${CONFIGDIR}/lighttpd.conf" "${CONFIGDIR}"/conf-enabled/*.conf "${CONFIGDIR}"/snippets/*.conf
 }
 
 register_services() {
@@ -258,18 +296,20 @@ register_services() {
 }
 
 activate_services() {
-	"${LIGHTTPD_BIN}" -tt -f "${CONFIG_FILE}" || die "Lighttpd configuration syntax check failed."
+	log "Validating configuration and starting Lighttpd"
+	"${LIGHTTPD_BIN}" -t -f "${CONFIGDIR}/lighttpd.conf" || die "Configuration test failed"
 	if ! "${RUN_SERVICE_COMMAND}" lighttpd restart; then
 		"${JOURNALCTL}" -u lighttpd.service -n 50 --no-pager >&2 || true
-		[ -f "${LOGDIR}/error.log" ] && "${CAT:-cat}" "${LOGDIR}/error.log" >&2
 		die "Lighttpd failed to start."
 	fi
 }
 
 verify_installation() {
+	log "Verifying Lighttpd installation"
 	"${LIGHTTPD_BIN}" -v
+	"${LIGHTTPD_BIN}" -t -f "${CONFIGDIR}/lighttpd.conf"
 	"${RUN_SERVICE_COMMAND}" lighttpd is-active >/dev/null 2>&1 || die "lighttpd service is not active."
-	"${PRINTF:-printf}" "lighttpd (%s/%s) ready on %s:%s\n" "${DRIVER}" "${LIGHTTPD_APP}" "${BIND_ADDRESS}" "${LIGHTTPD_PORT}"
+	"${PRINTF:-printf}" "Lighttpd (%s / app: %s) ready on %s:%s\n" "${DRIVER}" "${LIGHTTPD_APP}" "${BIND_ADDRESS}" "${LIGHTTPD_PORT}"
 }
 
 trap cleanup EXIT
@@ -279,4 +319,6 @@ validate_arguments "$@"; check_environment; check_existing_installation; check_d
 prepare_environment; driver_acquire_software; driver_install_software
 [ "${BUILD_ONLY}" -eq 1 ] && exit 0
 configure_software; apply_permissions; register_services; activate_services; verify_installation
+
+
 
