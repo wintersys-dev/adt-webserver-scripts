@@ -1,4 +1,22 @@
-# Wintersys Agile Deployment Toolkit - Required Apache Modules
+# Wintersys Agile Deployment Toolkit - Apache Modules Manifest
+# Shared single source of truth for both nala (a2enmod) and source (LoadModule) builds
+
+# Core Baseline Modules
+unixd
+authz_core
+authz_host
+authn_core
+dir
+mime
+log_config
+alias
+env
+filter
+reqtimeout
+status
+autoindex
+
+# MPM & Feature Modules (HTTPS, HTTP/2, Compression, FastCGI Proxy)
 mpm_event
 ssl
 http2
@@ -9,3 +27,4 @@ proxy_fcgi
 setenvif
 deflate
 expires
+
