@@ -121,7 +121,10 @@ validate_arguments() {
 	APP_TEMPLATE="${APP_DIR}/${APACHE_APP}.conf"
 	[ -r "${APP_TEMPLATE}" ] || die "Unsupported app profile: ${APACHE_APP} (missing ${APP_TEMPLATE})"
 
-	for TPL in apache2.conf.tpl ssl-hardened.conf vhost-http.conf.tpl vhost-https.conf.tpl source-modules.load.tpl
+	APACHE_MODULES_MANIFEST="${APACHE_MODULES_MANIFEST:-${SCRIPT_DIR}/manifests/modules.manifest}"
+	[ -r "${APACHE_MODULES_MANIFEST}" ] || die "Missing Apache modules manifest: ${APACHE_MODULES_MANIFEST}"
+
+	for TPL in apache2.conf.tpl ssl-hardened.conf vhost-http.conf.tpl vhost-https.conf.tpl
 	do
 		[ -r "${TEMPLATE_DIR}/${TPL}" ] || die "Missing template file: ${TEMPLATE_DIR}/${TPL}"
 	done
@@ -162,6 +165,7 @@ validate_arguments() {
 		esac
 	fi
 }
+
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 	ARCH="$("${UNAME}" -m)"
