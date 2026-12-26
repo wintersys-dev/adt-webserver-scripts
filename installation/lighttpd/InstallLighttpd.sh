@@ -3,7 +3,7 @@
 #: Purpose:     Modular Lighttpd pluggable installer orchestrator (nala + source)
 #: Author:      Peter Winter
 #: Date:        26/12/2026
-#: Version:     2.2
+#: Version:     2.3
 set -eu
 umask 022
 
@@ -48,7 +48,9 @@ BUILD_ONLY=0
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
 TEMPLATE_DIR="${TEMPLATE_DIR:-${SCRIPT_DIR}/templates}"
+MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
 APP_DIR="${APP_DIR:-${SCRIPT_DIR}/apps}"
+LIGHTTPD_MODULES_MANIFEST="${LIGHTTPD_MODULES_MANIFEST:-${MANIFEST_DIR}/modules.manifest}"
 UNIT="/etc/systemd/system/lighttpd.service"
 TMP="/var/tmp/lighttpd-install-$$"
 ARCH=""
@@ -102,7 +104,7 @@ validate_arguments() {
 			--ssl-key)                 [ "$#" -ge 2 ] || die "Missing ssl-key"; SSL_KEY="$2"; shift 2 ;;
 			--build-only)              BUILD_ONLY=1; shift 1 ;;
 			-h|--help)               usage; exit 0 ;;
-			*)                       usage >&2; die "Unknown argument: $1" ;;
+			*)                         usage >&2; die "Unknown argument: $1" ;;
 		esac
 	done
 
@@ -111,6 +113,7 @@ validate_arguments() {
 
 	APP_TEMPLATE="${APP_DIR}/${LIGHTTPD_APP}.conf"
 	[ -r "${APP_TEMPLATE}" ] || die "Unsupported app profile: ${LIGHTTPD_APP} (missing ${APP_TEMPLATE})"
+	[ -r "${LIGHTTPD_MODULES_MANIFEST}" ] || die "Missing Lighttpd modules manifest: ${LIGHTTPD_MODULES_MANIFEST}"
 
 	for TPL in lighttpd.conf.tpl ssl-hardened.conf vhost-http.conf.tpl vhost-https.conf.tpl
 	do
@@ -159,7 +162,6 @@ validate_arguments() {
 		esac
 	fi
 }
-
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 	ARCH="$("${UNAME}" -m)"
@@ -264,6 +266,23 @@ configure_software() {
 		SERVER_NAME_LINE="server.name                 = \"${PRIMARY_HOST}\""
 	fi
 
+	log "Generating Lighttpd modules snippet from ${LIGHTTPD_MODULES_MANIFEST}"
+	{
+		"${PRINTF:-printf}" 'server.modules = (\n'
+		FIRST_MOD=1
+		while IFS= read -r MOD || [ -n "${MOD}" ]; do
+			MOD="$("${PRINTF:-printf}" '%s' "${MOD}" | "${SED:-sed}" -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+			[ -n "${MOD}" ] || continue
+			if [ "${FIRST_MOD}" -eq 1 ]; then
+				"${PRINTF:-printf}" '    "%s"' "${MOD}"
+				FIRST_MOD=0
+			else
+				"${PRINTF:-printf}" ',\n    "%s"' "${MOD}"
+			fi
+		done < "${LIGHTTPD_MODULES_MANIFEST}"
+		"${PRINTF:-printf}" '\n)\n'
+	} > "${CONFIGDIR}/snippets/modules.conf"
+
 	log "Writing shared Lighttpd configuration (app: ${LIGHTTPD_APP})"
 	render_template "${TEMPLATE_DIR}/lighttpd.conf.tpl" "${CONFIGDIR}/lighttpd.conf"
 
@@ -319,6 +338,5 @@ validate_arguments "$@"; check_environment; check_existing_installation; check_d
 prepare_environment; driver_acquire_software; driver_install_software
 [ "${BUILD_ONLY}" -eq 1 ] && exit 0
 configure_software; apply_permissions; register_services; activate_services; verify_installation
-
 
 
