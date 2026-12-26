@@ -260,17 +260,18 @@ configure_software() {
 		POOL_CONF="/etc/php/${MAJOR_MINOR}/fpm/pool.d/www.conf"
 		[ -f "${POOL_CONF}" ] || die "Missing FPM pool configuration: ${POOL_CONF}"
 
-		"${SED:-sed}" -i "s|^user = .*|user = ${FPM_USER}|" "${POOL_CONF}"
-		"${SED:-sed}" -i "s|^group = .*|group = ${FPM_GROUP}|" "${POOL_CONF}"
-		"${SED:-sed}" -i "s|^listen = .*|listen = ${FPM_LISTEN}|" "${POOL_CONF}"
+		"${SED:-sed}" -i "s|^[;[:space:]]*user[[:space:]]*=.*|user = ${FPM_USER}|" "${POOL_CONF}"
+		"${SED:-sed}" -i "s|^[;[:space:]]*group[[:space:]]*=.*|group = ${FPM_GROUP}|" "${POOL_CONF}"
+		"${SED:-sed}" -i "s|^[;[:space:]]*listen[[:space:]]*=.*|listen = ${FPM_LISTEN}|" "${POOL_CONF}"
 
 		case "${FPM_LISTEN}" in
 			/*)
 				SOCK_DIR="$(dirname "${FPM_LISTEN}")"
 				"${MKDIR:-mkdir}" -p "${SOCK_DIR}"
 				"${CHOWN:-chown}" "${FPM_USER}:${FPM_GROUP}" "${SOCK_DIR}"
-				"${SED:-sed}" -i "s|^listen\.owner = .*|listen.owner = ${FPM_USER}|" "${POOL_CONF}"
-				"${SED:-sed}" -i "s|^listen\.group = .*|listen.group = ${FPM_GROUP}|" "${POOL_CONF}"
+				"${SED:-sed}" -i "s|^[;[:space:]]*listen\.owner[[:space:]]*=.*|listen.owner = ${FPM_USER}|" "${POOL_CONF}"
+				"${SED:-sed}" -i "s|^[;[:space:]]*listen\.group[[:space:]]*=.*|listen.group = ${FPM_GROUP}|" "${POOL_CONF}"
+				"${SED:-sed}" -i "s|^[;[:space:]]*listen\.mode[[:space:]]*=.*|listen.mode = 0660|" "${POOL_CONF}"
 				;;
 			*)
 				"${SED:-sed}" -i 's/^[[:space:]]*\(listen\.\(owner\|group\|mode\)[[:space:]]*=\)/;\1/' "${POOL_CONF}"
@@ -324,6 +325,7 @@ configure_software() {
 		done < "${MANIFEST_FPM}"
 	fi
 }
+
 
 
 register_services() {
