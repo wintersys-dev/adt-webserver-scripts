@@ -1,0 +1,11 @@
+# Wintersys Agile Deployment Toolkit - Required Apache Modules
+mpm_event
+ssl
+http2
+rewrite
+headers
+proxy
+proxy_fcgi
+setenvif
+deflate
+expires
