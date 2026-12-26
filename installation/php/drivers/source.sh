@@ -2,8 +2,8 @@
 #: Name:        source.sh
 #: Purpose:     Source compilation driver for PHP (with SHA-256 verification, php_configure.manifest & PECL support)
 #: Author:      Peter Winter
-#: Date:        25/12/2026
-#: Version:     1.1
+#: Date:        26/12/2026
+#: Version:     1.2
 #: Requires:    build-essential wget ca-certificates pkg-config autoconf bison re2c libxml2-dev libssl-dev libsqlite3-dev libcurl4-openssl-dev libjpeg-dev libwebp-dev libfreetype6-dev libicu-dev libonig-dev libzip-dev libsodium-dev libreadline-dev libpq-dev libsystemd-dev
 
 PHP_MANIFEST_BUILD="${PHP_MANIFEST_BUILD:-${DRIVER_DIR}/php_configure.manifest}"
@@ -15,7 +15,7 @@ driver_check_dependencies() {
 	case "${PHP_VERSION}" in *.*.*) ;; *) die "Full X.Y.Z version required for --driver source (got: ${PHP_VERSION})" ;; esac
 	[ -r "${PHP_MANIFEST_BUILD}" ] || die "Missing configure manifest: ${PHP_MANIFEST_BUILD}"
 
-	for CMD in "${WGET:-wget}" sha256sum "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
+	for CMD in "${WGET:-wget}" sha256sum "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${WC:-wc}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
 	do
 		command -v "${CMD}" >/dev/null 2>&1 || die "Missing build/system dependency: ${CMD}"
 	done
@@ -141,10 +141,10 @@ driver_install_software() {
 		"${LN:-ln}" -sfn "${PHP_CURRENT_LINK}/sbin/php-fpm" "/usr/sbin/${PHP_PREFIX}-fpm"
 		"${LN:-ln}" -sfn "${PHP_CURRENT_LINK}/sbin/php-fpm" /usr/sbin/php-fpm
 		[ -f "${CONFIG_BASE}/php-fpm.conf" ] || "${CP:-cp}" "${CONFIG_BASE}/php-fpm.conf.default" "${CONFIG_BASE}/php-fpm.conf"
+		"${SED:-sed}" -i "s|^[;[:space:]]*include[[:space:]]*=.*|include=${CONFIG_BASE}/fpm/pool.d/*.conf|" "${CONFIG_BASE}/php-fpm.conf"
 		[ -f "${CONFIG_BASE}/fpm/pool.d/www.conf" ] || "${CP:-cp}" "${CONFIG_BASE}/php-fpm.d/www.conf.default" "${CONFIG_BASE}/fpm/pool.d/www.conf"
 	fi
 }
-
 
 driver_register_services() {
 	[ "${CLI_ONLY}" -eq 0 ] || return 0
@@ -166,4 +166,6 @@ WantedBy=multi-user.target
 EOF
 	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
+
 
