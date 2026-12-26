@@ -301,7 +301,8 @@ IncludeOptional /etc/apache2/mods-enabled/*.conf
 EOF
 	fi
 
-	"${RM:-rm}" -f "${CONFIGDIR}"/sites-enabled/*.conf
+	"${RM:-rm}" -f "${CONFIGDIR}"/conf-enabled/*.conf "${CONFIGDIR}"/sites-enabled/*.conf
+
 	if [ -n "${SSL_CERT}" ]; then
 		render_template "${TEMPLATE_DIR}/vhost-https.conf.tpl" "${CONFIGDIR}/sites-enabled/000-default.conf"
 	else
