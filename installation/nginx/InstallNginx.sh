@@ -195,22 +195,24 @@ prepare_environment() {
 render_template() {
 	SRC_TPL="$1"
 	DEST_CONF="$2"
+	SEP="$("${PRINTF:-printf}" '\001')"
 	"${SED:-sed}" \
-		-e "s|__NGINX_USER__|${NGINX_USER}|g" \
-		-e "s|__CPU_WORKERS__|${CPU_WORKERS}|g" \
-		-e "s|__LOGDIR__|${LOGDIR}|g" \
-		-e "s|__CONFIGDIR__|${CONFIGDIR}|g" \
-		-e "s|__LISTEN_DIRECTIVE__|${LISTEN_DIRECTIVE}|g" \
-		-e "s|__SSL_TCP_LISTEN__|${SSL_TCP_LISTEN}|g" \
-		-e "s|__SSL_UDP_LISTEN__|${SSL_UDP_LISTEN}|g" \
-		-e "s|__SERVER_NAME__|${SERVER_NAME}|g" \
-		-e "s|__WEBROOT__|${WEBROOT}|g" \
-		-e "s|__SSL_CERT__|${SSL_CERT}|g" \
-		-e "s|__SSL_KEY__|${SSL_KEY}|g" \
-		-e "s|__PHP_SOCKET__|${PHP_SOCKET}|g" \
-		-e "s|__PHP_FASTCGI_TARGET__|${PHP_FASTCGI_TARGET}|g" \
+		-e "s${SEP}__NGINX_USER__${SEP}${NGINX_USER}${SEP}g" \
+		-e "s${SEP}__CPU_WORKERS__${SEP}${CPU_WORKERS}${SEP}g" \
+		-e "s${SEP}__LOGDIR__${SEP}${LOGDIR}${SEP}g" \
+		-e "s${SEP}__CONFIGDIR__${SEP}${CONFIGDIR}${SEP}g" \
+		-e "s${SEP}__LISTEN_DIRECTIVE__${SEP}${LISTEN_DIRECTIVE}${SEP}g" \
+		-e "s${SEP}__SSL_TCP_LISTEN__${SEP}${SSL_TCP_LISTEN}${SEP}g" \
+		-e "s${SEP}__SSL_UDP_LISTEN__${SEP}${SSL_UDP_LISTEN}${SEP}g" \
+		-e "s${SEP}__SERVER_NAME__${SEP}${SERVER_NAME}${SEP}g" \
+		-e "s${SEP}__WEBROOT__${SEP}${WEBROOT}${SEP}g" \
+		-e "s${SEP}__SSL_CERT__${SEP}${SSL_CERT}${SEP}g" \
+		-e "s${SEP}__SSL_KEY__${SEP}${SSL_KEY}${SEP}g" \
+		-e "s${SEP}__PHP_SOCKET__${SEP}${PHP_SOCKET}${SEP}g" \
+		-e "s${SEP}__PHP_FASTCGI_TARGET__${SEP}${PHP_FASTCGI_TARGET}${SEP}g" \
 		"${SRC_TPL}" > "${DEST_CONF}"
 }
+
 
 configure_software() {
 	log "Writing shared ${NGINX_FLAVOR} configuration (app: ${NGINX_APP})"
