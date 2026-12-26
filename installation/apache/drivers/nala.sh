@@ -1,45 +1,50 @@
 #!/bin/sh
 #: Name:        nala.sh
-#: Purpose:     APT/Nala installation driver for Apache HTTP Server
+#: Purpose:     APT/Nala binary package driver for Apache HTTP Server
 #: Author:      Peter Winter
-#: Date:        25/12/2026
-#: Version:     1.0
-#: Requires:    ca-certificates curl gnupg lsb-release
+#: Date:        26/12/2026
+#: Version:     1.3
+#: Requires:    ca-certificates openssl
+
+APACHE_MODULES_MANIFEST="${APACHE_MODULES_MANIFEST:-${SCRIPT_DIR}/manifests/modules.manifest}"
 
 driver_check_dependencies() {
 	NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
 	[ -x "${NALA_WRAPPER}" ] || die "Missing nala_wrapper.sh: ${NALA_WRAPPER}"
+	[ -r "${APACHE_MODULES_MANIFEST}" ] || die "Missing Apache modules manifest: ${APACHE_MODULES_MANIFEST}"
 }
 
 driver_check_existing() {
-	:
+	if dpkg-query -W -f='${Status}' apache2 2>/dev/null | "${GREP:-grep}" -q "install ok installed"; then
+		die "apache2 package is already installed."
+	fi
 }
 
 driver_acquire_software() {
-	:
+	"${NALA_WRAPPER}" update || die "nala update failed"
 }
 
 driver_install_software() {
-	"${NALA_WRAPPER}" update || die "Package index update failed"
-	if [ -n "${APACHE_VERSION}" ]; then
-		PKG_VER="$(apt-cache madison apache2 | "${AWK:-awk}" -F'|' -v v="${APACHE_VERSION}" '$2 ~ v {gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit}')"
-		[ -n "${PKG_VER}" ] || die "Apache version ${APACHE_VERSION} not found in APT"
-		"${NALA_WRAPPER}" install -y "apache2=${PKG_VER}" || die "Failed to install apache2=${PKG_VER}"
-	else
-		"${NALA_WRAPPER}" install -y apache2 || die "Failed to install apache2"
-	fi
-}
+	log "Installing Apache HTTP Server via nala"
+	DEBIAN_FRONTEND=noninteractive "${NALA_WRAPPER}" install \
+		--no-install-recommends \
+		-o DPkg::Options::="--force-unsafe-io" \
+		-o DPkg::Options::="--force-confmiss" \
+		-y apache2 || die "Failed to install apache2"
 
-driver_configure_backend() {
-	# Enable required Apache modules for TLS 1.3, HTTP/2, security headers, rewrites, and PHP-FPM FastCGI
-	if command -v a2enmod >/dev/null 2>&1; then
-		a2enmod mpm_event ssl http2 headers rewrite proxy proxy_fcgi setenvif >/dev/null 2>&1 || true
-		a2dismod mpm_prefork >/dev/null 2>&1 || true
-	fi
+	a2dismod mpm_prefork mpm_worker >/dev/null 2>&1 || true
+
+	MODULES_LIST="$("${GREP:-grep}" -v '^[[:space:]]*#' "${APACHE_MODULES_MANIFEST}" | "${GREP:-grep}" -v '^[[:space:]]*$' | "${TR:-tr}" '\n' ' ')"
+	[ -n "${MODULES_LIST}" ] || die "No modules defined in ${APACHE_MODULES_MANIFEST}"
+
+	# shellcheck disable=SC2086
+	a2enmod ${MODULES_LIST} >/dev/null 2>&1 || die "Failed to enable Apache modules from ${APACHE_MODULES_MANIFEST}"
+
+	APACHE_BIN="/usr/sbin/apache2"
 }
 
 driver_register_services() {
-	# Debian/Ubuntu package ships /lib/systemd/system/apache2.service natively
-	:
+	"${RM:-rm}" -f "${UNIT}"
 }
+
 
