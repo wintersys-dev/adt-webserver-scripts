@@ -204,8 +204,11 @@ resolve_auto_sizing() {
 	MANIFEST_INI="$1"
 	MANIFEST_FPM="$2"
 
-	TOTAL_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo)"
+	TOTAL_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo 2>/dev/null || true)"
 	[ -n "${TOTAL_MB}" ] && [ "${TOTAL_MB}" -gt 0 ] || TOTAL_MB=1024
+
+	CPU_CORES="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
+	[ -n "${CPU_CORES}" ] && [ "${CPU_CORES}" -gt 0 ] || CPU_CORES=1
 
 	if [ -s "${MANIFEST_INI}" ] && "${GREP:-grep}" -qE '^opcache\.memory_consumption[[:space:]]*=[[:space:]]*auto$' "${MANIFEST_INI}"; then
 		OPCACHE_MB=$((TOTAL_MB / 10))
@@ -221,19 +224,26 @@ resolve_auto_sizing() {
 		AVAIL_MB=$((TOTAL_MB - RESERVE_MB))
 		[ "${AVAIL_MB}" -lt 128 ] && AVAIL_MB=128
 
-		MAX_CHILDREN=$((AVAIL_MB / PHP_WORKER_MB))
+		RAM_MAX=$((AVAIL_MB / PHP_WORKER_MB))
+		CPU_MAX=$((CPU_CORES * 16))
+
+		MAX_CHILDREN="${RAM_MAX}"
+		[ "${CPU_MAX}" -lt "${MAX_CHILDREN}" ] && MAX_CHILDREN="${CPU_MAX}"
 		[ "${MAX_CHILDREN}" -lt 2 ] && MAX_CHILDREN=2
 
-		START_SERVERS=$((MAX_CHILDREN / 4))
+		MIN_SPARE=$((CPU_CORES))
+		[ "${MIN_SPARE}" -lt 1 ] && MIN_SPARE=1
+		[ "${MIN_SPARE}" -gt 4 ] && MIN_SPARE=4
+
+		MAX_SPARE=$((CPU_CORES * 2))
+		[ "${MAX_SPARE}" -lt 2 ] && MAX_SPARE=2
+		[ "${MAX_SPARE}" -gt 8 ] && MAX_SPARE=8
+		[ "${MAX_SPARE}" -gt "${MAX_CHILDREN}" ] && MAX_SPARE="${MAX_CHILDREN}"
+
+		START_SERVERS=$(((MIN_SPARE + MAX_SPARE) / 2))
 		[ "${START_SERVERS}" -lt 1 ] && START_SERVERS=1
 
-		MIN_SPARE=$((MAX_CHILDREN / 6))
-		[ "${MIN_SPARE}" -lt 1 ] && MIN_SPARE=1
-
-		MAX_SPARE=$((MAX_CHILDREN / 2))
-		[ "${MAX_SPARE}" -lt "${START_SERVERS}" ] && MAX_SPARE="${START_SERVERS}"
-
-		log "Auto-sized PHP-FPM pool for ${TOTAL_MB}MB RAM: max_children=${MAX_CHILDREN}, start=${START_SERVERS}, min_spare=${MIN_SPARE}, max_spare=${MAX_SPARE}"
+		log "Auto-sized PHP-FPM (${TOTAL_MB}MB RAM, ${CPU_CORES} vCPU): max_children=${MAX_CHILDREN}, start=${START_SERVERS}, min_spare=${MIN_SPARE}, max_spare=${MAX_SPARE}"
 
 		"${SED:-sed}" -i "s|^pm\.max_children=auto$|pm.max_children=${MAX_CHILDREN}|" "${MANIFEST_FPM}"
 		"${GREP:-grep}" -q '^pm\.start_servers=' "${MANIFEST_FPM}"     || "${PRINTF:-printf}" 'pm.start_servers=%s\n' "${START_SERVERS}" >> "${MANIFEST_FPM}"
@@ -241,6 +251,7 @@ resolve_auto_sizing() {
 		"${GREP:-grep}" -q '^pm\.max_spare_servers=' "${MANIFEST_FPM}" || "${PRINTF:-printf}" 'pm.max_spare_servers=%s\n' "${MAX_SPARE}" >> "${MANIFEST_FPM}"
 	fi
 }
+
 
 configure_software() {
 	log "Configuring PHP and PHP-FPM"
