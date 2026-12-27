@@ -1,9 +1,3 @@
-Listen __LISTEN_DIRECTIVE__
-
-<IfModule mod_ssl.c>
-    Listen __SSL_LISTEN_DIRECTIVE__
-</IfModule>
-
 <VirtualHost *:__LISTEN_DIRECTIVE__>
     ServerName __PRIMARY_SERVER_NAME__
 __SERVER_ALIAS_LINE__
