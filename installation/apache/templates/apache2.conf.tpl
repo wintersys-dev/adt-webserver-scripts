@@ -18,6 +18,12 @@ TraceEnable Off
 # Modules (driver-specific: nala mods-enabled or source modules.load)
 Include __CONFIGDIR__/snippets/modules.conf
 
+# Listening Ports (Single Source of Truth)
+Listen __LISTEN_DIRECTIVE__
+<IfModule mod_ssl.c>
+    Listen __SSL_LISTEN_DIRECTIVE__
+</IfModule>
+
 # Event MPM Process & Thread Tuning (RAM + vCPU auto-scaled)
 <IfModule mpm_event_module>
     ServerLimit             __SERVER_LIMIT__
