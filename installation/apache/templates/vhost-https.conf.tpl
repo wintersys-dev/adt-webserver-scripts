@@ -11,6 +11,13 @@ __SERVER_ALIAS_LINE__
 __SERVER_ALIAS_LINE__
     DocumentRoot "__WEBROOT__"
 
+    <Directory "__WEBROOT__">
+        Options -Indexes +FollowSymLinks
+        DirectoryIndex index.php index.html index.htm
+        AllowOverride All
+        Require all granted
+    </Directory>
+
     Protocols h2 http/1.1
     SSLEngine on
     SSLCertificateFile "__SSL_CERT__"
@@ -23,4 +30,5 @@ __SERVER_ALIAS_LINE__
     Include __CONFIGDIR__/snippets/app-routes.conf
 </VirtualHost>
 </IfModule>
+
 
