@@ -5,7 +5,7 @@
 #:              Wipes /var/www/html on webservers and purges/re-initializes clean DBs on database servers.
 #: Author:      Peter Winter
 #: Date:        28/12/2026
-#: Version:     2.3
+#: Version:     1.0
 #:
 #: Usage:       GeneraliseADTServer.sh [--yes] [--poweroff]
 set -eu
