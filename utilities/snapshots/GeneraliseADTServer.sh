@@ -1,11 +1,12 @@
 #!/bin/sh
 #: Name:        GeneraliseADTServer.sh
+#: Path:        utilities/snapshots/GeneraliseADTServer.sh
 #: Purpose:     Hardens and scrubs a Wintersys ADT server into a safe, credential-free,
 #:              provider-agnostic golden snapshot suitable for public release.
 #:              Wipes /var/www/html on webservers and purges/re-initializes clean DBs on database servers.
 #: Author:      Peter Winter
 #: Date:        28/12/2026
-#: Version:     1.0
+#: Version:     2.4
 #:
 #: Usage:       GeneraliseADTServer.sh [--yes] [--poweroff]
 set -eu
@@ -60,10 +61,12 @@ for SVC in nginx apache2 lighttpd mariadb mysql postgresql cron; do
 	"${SYSTEMCTL:-systemctl}" stop "${SVC}" >/dev/null 2>&1 || true
 done
 
-"${SYSTEMCTL:-systemctl}" list-units --type=service --state=running --no-legend 2>/dev/null | "${AWK:-awk}" '$1 ~ /^(php.*-fpm|postgresql@)/ {print $1}' | while IFS= read -r UNIT
-do
+"${SYSTEMCTL:-systemctl}" list-units --type=service --state=running --no-legend 2>/dev/null \
+
+	| "${AWK:-awk}" '$1 ~ /^(php.*-fpm|postgresql@)/ {print $1}' \
+	| while IFS= read -r UNIT; do
 		[ -n "${UNIT}" ] && "${SYSTEMCTL:-systemctl}" stop "${UNIT}" >/dev/null 2>&1 || true
-done
+	done
 
 log "2. Purging and re-initializing clean database instances (MariaDB / MySQL / PostgreSQL)"
 for M_DATA in /var/lib/mysql /opt/mariadb/data /opt/mysql/data; do
@@ -116,7 +119,8 @@ fi
 for USER_DIR in /home/*; do
 	[ -e "${USER_DIR}" ] || continue
 	USER_NAME="$(basename "${USER_DIR}")"
-	"${USERDEL}" -r "${USER_NAME}" >/dev/null 2>&1 || "${RM:-rm}" -rf "${USER_DIR}"
+	"${USERMOD}" -p '!' "${USER_NAME}" >/dev/null 2>&1 || true
+	"${USERDEL}" -r -f "${USER_NAME}" >/dev/null 2>&1 || "${RM:-rm}" -rf "${USER_DIR}"
 done
 
 "${RM:-rm}" -rf /etc/letsencrypt/* /var/backups/* /var/mail/* /var/spool/mail/*
@@ -151,7 +155,6 @@ manage_etc_hosts: true
 EOF
 	"${CHMOD:-chmod}" 644 /etc/cloud/cloud.cfg.d/99-wintersys-multicloud.cfg
 fi
-
 log "6. Enforcing UUID root mount in /etc/fstab & predictable eth0 naming in GRUB"
 ROOT_DEV="$("${AWK:-awk}" '$2 == "/" && $1 !~ /^#/ {print $1; exit}' /etc/fstab || true)"
 if [ -n "${ROOT_DEV}" ]; then
@@ -219,4 +222,5 @@ if [ "${POWEROFF}" -eq 1 ]; then
 	log "Powering off cleanly..."
 	"${SYSTEMCTL:-systemctl}" poweroff
 fi
+
 
