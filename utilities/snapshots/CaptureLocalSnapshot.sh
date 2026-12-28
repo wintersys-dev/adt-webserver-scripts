@@ -170,8 +170,15 @@ else
 fi
 
 log "4. Capturing ${ROOT_DEV} into zstd-compressed QCOW2 (${FINAL_QCOW})"
-qemu-img convert -p -f raw -O qcow2 -c -o compression_type=zstd "${ROOT_DEV}" "${FINAL_QCOW}" \
-	|| die "qemu-img convert failed"
+log "4. Capturing ${ROOT_DEV} into compressed QCOW2 (${FINAL_QCOW})"
+if qemu-img convert -p -f raw -O qcow2 -c -o compression_type=zstd "${ROOT_DEV}" "${FINAL_QCOW}" 2>/dev/null; then
+	log "Captured using zstd QCOW2 compression"
+else
+	log "zstd compression unavailable or failed; falling back to standard zlib QCOW2 compression"
+	"${RM:-rm}" -f "${FINAL_QCOW}"
+	qemu-img convert -p -f raw -O qcow2 -c "${ROOT_DEV}" "${FINAL_QCOW}" \
+		|| die "qemu-img convert failed with both zstd and zlib"
+fi
 
 [ -s "${FINAL_QCOW}" ] || die "Resulting QCOW2 file is empty: ${FINAL_QCOW}"
 
