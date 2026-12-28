@@ -19,6 +19,4 @@ libfuse3-dev
 s3fs
 shellcheck
 socat 
-w3m
-qemu-utils
-zstd 
+w3m 
