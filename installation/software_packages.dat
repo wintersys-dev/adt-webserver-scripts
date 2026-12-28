@@ -21,3 +21,4 @@ shellcheck
 socat 
 w3m
 qemu-utils
+zstd 
