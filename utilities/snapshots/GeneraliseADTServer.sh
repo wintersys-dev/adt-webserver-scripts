@@ -62,12 +62,10 @@ for SVC in nginx apache2 lighttpd mariadb mysql postgresql cron; do
 	"${SYSTEMCTL:-systemctl}" stop "${SVC}" >/dev/null 2>&1 || true
 done
 
-"${SYSTEMCTL:-systemctl}" list-units --type=service --state=running --no-legend 2>/dev/null \
-
-	| "${AWK:-awk}" '$1 ~ /^(php.*-fpm|postgresql@)/ {print $1}' \
-	| while IFS= read -r UNIT; do
+"${SYSTEMCTL:-systemctl}" list-units --type=service --state=running --no-legend 2>/dev/null | "${AWK:-awk}" '$1 ~ /^(php.*-fpm|postgresql@)/ {print $1}' | while IFS= read -r UNIT
+do
 		[ -n "${UNIT}" ] && "${SYSTEMCTL:-systemctl}" stop "${UNIT}" >/dev/null 2>&1 || true
-	done
+done
 
 log "2. Purging and re-initializing clean database instances (MariaDB / MySQL / PostgreSQL)"
 for M_DATA in /var/lib/mysql /opt/mariadb/data /opt/mysql/data; do
