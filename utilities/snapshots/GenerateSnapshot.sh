@@ -150,7 +150,7 @@ generalise_remote_vm() {
 	[ "${SKIP_GENERALISE}" -eq 1 ] && return 0
 	log "Generalising '${MACHINE_NAME}' (${INST_IP}) via GeneraliseADTServer.sh"
 	ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes "root@${INST_IP}" \
-		'cd / && HOME="$(cat /home/homedir.dat)" && "${HOME}/utilities/processing/GeneraliseADTServer.sh" --yes --poweroff' \
+		'cd / && HOME="$(cat /home/homedir.dat)" && "${HOME}/utilities/snapshots/GeneraliseADTServer.sh" --yes --poweroff' \
 		|| die "Remote generalisation failed on ${INST_IP}"
 	sleep 10
 }
