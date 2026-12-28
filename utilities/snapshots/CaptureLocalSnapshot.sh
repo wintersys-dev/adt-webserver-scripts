@@ -4,7 +4,7 @@
 #:              disk read-only, and writes a zstd-compressed .qcow2 + .sha256 + .manifest locally.
 #: Author:      Peter Winter
 #: Date:        28/12/2026
-#: Version:     2.2
+#: Version:     1.0
 #:
 #: Usage:       CaptureLocalSnapshot.sh --name SNAPSHOT_NAME [--out-dir DIR] [--skip-generalise] [--poweroff]
 set -eu
