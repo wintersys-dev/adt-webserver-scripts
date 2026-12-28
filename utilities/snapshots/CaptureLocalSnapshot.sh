@@ -153,7 +153,7 @@ log "1. Generating software manifest (${MANIFEST_FILE})"
 generate_software_manifest
 
 if [ "${SKIP_GENERALISE}" -eq 0 ]; then
-	GEN_SCRIPT="${HOME}/utilities/processing/GeneraliseADTServer.sh"
+	GEN_SCRIPT="${HOME}/utilities/snapshots/GeneraliseADTServer.sh"
 	[ -x "${GEN_SCRIPT}" ] || die "GeneraliseADTServer.sh not found at ${GEN_SCRIPT}"
 	log "2. Generalising server via GeneraliseADTServer.sh"
 	"${GEN_SCRIPT}" --yes
