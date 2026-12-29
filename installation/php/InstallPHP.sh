@@ -162,10 +162,14 @@ check_existing_installation() {
 	log "Checking existing installations (php: ${PHP_PREFIX}, driver: ${DRIVER})"
 	if [ "${BUILD_ONLY}" -eq 0 ]; then
 		[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
+
 		if [ -f "/etc/php/${MAJOR_MINOR}/cli/conf.d/99-manifest.ini" ]; then
-			log "${PHP_PREFIX} is already configured — skipping installation."
+			log "${PHP_PREFIX} is already configured — ensuring FPM is active and skipping installation."
+			"${RUN_SERVICE_COMMAND}" "${PHP_PREFIX}-fpm" enable >/dev/null 2>&1 || true
+			"${RUN_SERVICE_COMMAND}" "${PHP_PREFIX}-fpm" restart >/dev/null 2>&1 || true
 			exit 0
 		fi
+
 		driver_check_existing
 	fi
 }
