@@ -49,7 +49,7 @@ PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION')"
 if [ "`/usr/bin/hostname | /bin/grep "^ws-"`" != "" ]
 then
 	${HOME}/application/InstallApplication.sh &
-	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
+	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ] 
 	then
 		${HOME}/installation/InstallApplicationLanguage.sh
 		${HOME}/installation/InstallApplicationLanguageLibraries.sh
@@ -60,7 +60,7 @@ then
 	${HOME}/installation/InstallReverseProxy.sh
 elif [ "`/usr/bin/hostname | /bin/grep "\-auth-"`" != "" ]
 then
-	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
+	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ] && ! command -v php >/dev/null 2>&1
 	then
 		${HOME}/installation/InstallApplicationLanguage.sh
 		${HOME}/installation/InstallApplicationLanguageLibraries.sh
