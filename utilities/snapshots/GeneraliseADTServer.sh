@@ -78,6 +78,15 @@ unset HISTFILE
 "${FIND:-find}" /root -mindepth 1 -maxdepth 1 -exec "${RM:-rm}" -rf {} + 2>/dev/null || true
 [ -d /etc/skel ] && { "${CP:-cp}" -a /etc/skel/. /root/ 2>/dev/null || true; "${CHOWN:-chown}" -R root:root /root; "${CHMOD:-chmod}" 700 /root; }
 
+# Preserve installed software markers (filenames only, no secrets or user paths)
+: > /etc/wintersys-installedsoftware.manifest
+for USER_DIR in /home/*; do
+	[ -d "${USER_DIR}/runtime/installedsoftware" ] || continue
+	"${FIND:-find}" "${USER_DIR}/runtime/installedsoftware" -maxdepth 1 -type f ! -name 'Readme.md' -exec basename {} \; >> /etc/wintersys-installedsoftware.manifest
+done
+"${CHMOD:-chmod}" 644 /etc/wintersys-installedsoftware.manifest
+
+
 for USER_DIR in /home/*; do
 	[ -e "${USER_DIR}" ] || continue
 	USER_NAME="$(basename "${USER_DIR}")"
