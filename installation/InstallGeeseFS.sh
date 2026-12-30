@@ -40,7 +40,7 @@ check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 clone_repository_script="${HOME}/services/git/CloneRepository.sh"
 install_go_script="${HOME}/installation/InstallGo.sh"
 send_email_script="${HOME}/services/email/SendEmail.sh"
-install_geese_fs_script="${HOME}/runtime/installedsoftware/InstallGeeseFS.sh"
+#install_geese_fs_script="${HOME}/runtime/installedsoftware/InstallGeeseFS.sh"
 
 if [ "${1}" != "" ]
 then
@@ -104,6 +104,6 @@ done
 if [ ! -x /usr/bin/geesefs ] && [ "${count}" = "5" ]
 then
 	"${send_email_script}" "INSTALLATION ERROR GEESEFS" "I believe that geesefs hasn't installed correctly, please investigate" "ERROR"
-else
-	"${TOUCH}" "${install_geese_fs_script}"
+#else
+#	"${TOUCH}" "${install_geese_fs_script}"
 fi
