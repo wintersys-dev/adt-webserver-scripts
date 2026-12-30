@@ -1,10 +1,10 @@
 #!/bin/sh
 #: Name:        AuditInstalledSoftware.sh
-#: Purpose:     Audits installed binaries, vhost configs & services on the live system
+#: Purpose:     Audits installed binaries, vhost configs & tooling on the live system
 #:              and writes accurate marker files into ${HOME}/runtime/installedsoftware/.
 #: Author:      Peter Winter
 #: Date:        30/12/2026
-#: Version:     1.0
+#: Version:     1.1
 set -eu
 
 if [ -r /home/homedir.dat ]
@@ -26,28 +26,23 @@ mark() {
 	"${TOUCH:-touch}" "${MARKER_DIR}/$1"
 }
 
-# Firewalls
-command -v ufw >/dev/null 2>&1             && mark "InstallUFW.sh"
-command -v iptables >/dev/null 2>&1        && mark "InstallIPTables.sh"
+HOST_NAME="$("${HOSTNAME:-hostname}")"
 
-# Datastore & FUSE tooling
-command -v s5cmd >/dev/null 2>&1           && mark "InstallS5CMD.sh"
-command -v s3cmd >/dev/null 2>&1           && mark "InstallS3CMD.sh"
-command -v rclone >/dev/null 2>&1          && mark "InstallRclone.sh"
-command -v fusermount3 >/dev/null 2>&1     && mark "InstallFuse3.sh"
-command -v geesefs >/dev/null 2>&1         && mark "InstallGeeseFS.sh"
+# Firewall
+command -v ufw >/dev/null 2>&1         && mark "InstallUFW.sh"
 
-# Security & intrusion prevention
-command -v fail2ban-client >/dev/null 2>&1 && mark "InstallFail2Ban.sh"
+# FUSE & Object Storage Mounts (note: InstallFuse3.sh creates InstallFuse.sh marker)
+(command -v fusermount3 >/dev/null 2>&1 || command -v fusermount >/dev/null 2>&1) && mark "InstallFuse.sh"
+command -v geesefs >/dev/null 2>&1     && mark "InstallGeeseFS.sh"
+command -v goofys >/dev/null 2>&1      && mark "InstallGoofyFS.sh"
 
-# Application language & libraries
-if command -v php >/dev/null 2>&1
-then
-	mark "InstallApplicationLanguage.sh"
-	mark "InstallApplicationLanguageLibraries.sh"
-fi
+# Application Language & PHP Tooling
+command -v php >/dev/null 2>&1         && mark "InstallApplicationLanguage.sh"
+command -v composer >/dev/null 2>&1    && mark "InstallComposer.sh"
+command -v drush >/dev/null 2>&1       && mark "InstallDrush.sh"
+command -v wp >/dev/null 2>&1          && mark "InstallWPCLI.sh"
 
-# Webservers (marked only when binary AND active site configuration exist)
+# Webserver (marked only when binary AND active site configuration exist)
 if [ -x /usr/sbin/apache2 ] && [ -f /etc/apache2/sites-enabled/000-default.conf ]
 then
 	mark "InstallWebserver.sh"
@@ -59,13 +54,20 @@ then
 	mark "InstallWebserver.sh"
 fi
 
-# Databases
-if command -v mariadbd >/dev/null 2>&1 || command -v mysqld >/dev/null 2>&1
-then
-	mark "InstallMariaDB.sh"
-fi
-if command -v postgres >/dev/null 2>&1
-then
-	mark "InstallPostgres.sh"
-fi
+# Role-Specific Services (Reverse Proxy & Authenticator)
+case "${HOST_NAME}" in
+	rp-*)
+		if [ -x /usr/sbin/nginx ] || [ -x /usr/sbin/haproxy ] || [ -x /usr/bin/caddy ]
+		then
+			mark "InstallReverseProxy.sh"
+		fi
+		;;
+	*-auth-*)
+		if [ -x /usr/sbin/nginx ] || [ -x /usr/sbin/apache2 ] || [ -x /usr/sbin/lighttpd ]
+		then
+			mark "InstallAuthenticator.sh"
+		fi
+		;;
+esac
+
 
