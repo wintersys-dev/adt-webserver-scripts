@@ -38,7 +38,7 @@ nala_wrapper_script="${HOME}/installation/nala_wrapper.sh"
 aptitude_wrapper_script="${HOME}/installation/aptitude_wrapper.sh"
 enforce_permissions_script="${HOME}/utilities/security/EnforcePermissions.sh"
 send_email_script="${HOME}/services/email/SendEmail.sh"
-install_fuse_script="${HOME}/runtime/installedsoftware/InstallFuse.sh"
+#install_fuse_script="${HOME}/runtime/installedsoftware/InstallFuse.sh"
 
 if [ "${1}" != "" ]
 then
@@ -104,6 +104,6 @@ done
 if [ ! -x /usr/bin/fusermount3 ] && [ "${count}" = "5" ]
 then
 	"${send_email_script}" "INSTALLATION ERROR FUSE" "I believe that Fuse hasn't installed correctly, please investigate" "ERROR"
-else
-	"${TOUCH}" "${install_fuse_script}"
+#else
+	#"${TOUCH}" "${install_fuse_script}"
 fi
