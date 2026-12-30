@@ -40,7 +40,7 @@ install_nginx_script="${HOME}/installation/InstallNGINX.sh"
 configure_nginx_for_reverse_proxy_script="${HOME}/webserver/configuration/ConfigureNginxForReverseProxy.sh"
 install_lighttpd_script="${HOME}/installation/InstallLighttpd.sh"
 configure_lighttpd_for_reverse_proxy_script="${HOME}/webserver/configuration/ConfigureLighttpdForReverseProxy.sh"
-install_reverse_proxy_script="${HOME}/runtime/installedsoftware/InstallReverseProxy.sh"
+#install_reverse_proxy_script="${HOME}/runtime/installedsoftware/InstallReverseProxy.sh"
 
 if [ "${1}" != "" ]
 then
@@ -72,4 +72,4 @@ then
 	"${configure_lighttpd_for_reverse_proxy_script}"
 fi
 
-"${TOUCH}" "${install_reverse_proxy_script}"
+#"${TOUCH}" "${install_reverse_proxy_script}"
