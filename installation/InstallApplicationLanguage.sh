@@ -70,15 +70,24 @@ then
                 PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION' 2>/dev/null || true)"
                 [ -n "${PHP_VERSION}" ] || PHP_VERSION="auto"
 
-                BASE_EXTENSIONS="apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
+             #   BASE_EXTENSIONS="apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
+             #   APP_MODULES=""
+             #   if [ -r "${HOME}/runtime/application.dat" ]
+             #   then
+             #           APP_MODULES="$("${GREP:-grep}" "^PHP_MODULES:" "${HOME}/runtime/application.dat" 2>/dev/null | "${SED:-sed}" -e 's/^PHP_MODULES://g' -e 's/:/,/g' || true)"
+             #   fi##
+#
+ #               ALL_EXTENSIONS="${BASE_EXTENSIONS}"
+  #              [ -n "${APP_MODULES}" ] && ALL_EXTENSIONS="${ALL_EXTENSIONS},${APP_MODULES}"
+
+                BASE_EXTENSIONS="xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
                 APP_MODULES=""
                 if [ -r "${HOME}/runtime/application.dat" ]
                 then
                         APP_MODULES="$("${GREP:-grep}" "^PHP_MODULES:" "${HOME}/runtime/application.dat" 2>/dev/null | "${SED:-sed}" -e 's/^PHP_MODULES://g' -e 's/:/,/g' || true)"
                 fi
 
-                ALL_EXTENSIONS="${BASE_EXTENSIONS}"
-                [ -n "${APP_MODULES}" ] && ALL_EXTENSIONS="${ALL_EXTENSIONS},${APP_MODULES}"
+                ALL_EXTENSIONS="$("${PRINTF:-printf}" '%s,%s\n' "${BASE_EXTENSIONS}" "${APP_MODULES}" | "${TR:-tr}" ',' '\n' | "${GREP:-grep}" -v '^$' | "${SORT:-sort}" -u | "${PASTE:-paste}" -sd',' -)"
 
                 VERSION_ARG=""
                 case " ${EXPANDED_CMD} " in
