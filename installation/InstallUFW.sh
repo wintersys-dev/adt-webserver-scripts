@@ -37,7 +37,7 @@ extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleVal
 nala_wrapper_script="${HOME}/installation/nala_wrapper.sh"
 aptitude_wrapper_script="${HOME}/installation/aptitude_wrapper.sh"
 send_email_script="${HOME}/services/email/SendEmail.sh"
-install_ufw_script="${HOME}/runtime/installedsoftware/InstallUFW.sh"
+#install_ufw_script="${HOME}/runtime/installedsoftware/InstallUFW.sh"
 
 if [ "${1}" != "" ]
 then
@@ -103,6 +103,6 @@ fi
 if [ ! -x /usr/bin/ufw ] && [ "${count}" = "5" ]
 then
 	"${send_email_script}" "INSTALLATION ERROR UFW" "I believe that ufw hasn't installed correctly, please investigate" "ERROR"
-else
-	"${TOUCH}" "${install_ufw_script}"
+#else
+#	"${TOUCH}" "${install_ufw_script}"
 fi
