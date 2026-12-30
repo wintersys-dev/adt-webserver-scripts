@@ -41,7 +41,7 @@ install_nginx_script="${HOME}/installation/InstallNGINX.sh"
 configure_nginx_for_authenticator_script="${HOME}/webserver/configuration/ConfigureNginxForAuthenticator.sh"
 install_lighttpd_script="${HOME}/installation/InstallLighttpd.sh"
 configure_lighttpd_for_authenticator_script="${HOME}/webserver/configuration/ConfigureLighttpdForAuthenticator.sh"
-install_authenticator_script="${HOME}/runtime/installedsoftware/InstallAuthenticator.sh"
+#install_authenticator_script="${HOME}/runtime/installedsoftware/InstallAuthenticator.sh"
 
 
 if [ "${1}" != "" ]
@@ -74,4 +74,4 @@ then
 	"${configure_lighttpd_for_authenticator_script}"
 fi
 
-"${TOUCH}" "${install_authenticator_script}"
+#"${TOUCH}" "${install_authenticator_script}"
