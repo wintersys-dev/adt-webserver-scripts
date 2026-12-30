@@ -34,7 +34,7 @@ fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 send_email_script="${HOME}/services/email/SendEmail.sh"
-install_drush_script="${HOME}/runtime/installedsoftware/InstallDrush.sh"
+#install_drush_script="${HOME}/runtime/installedsoftware/InstallDrush.sh"
 
 if [ "${1}" != "" ]
 then
@@ -88,6 +88,6 @@ done
 if [ ! -x /usr/sbin/drush ] && [ "${count}" = "5" ]
 then
 	"${send_email_script}" "INSTALLATION ERROR drush" "I believe that drush hasn't installed correctly, please investigate" "ERROR"
-else
-	"${TOUCH}" "${install_drush_script}"
+#else
+	#"${TOUCH}" "${install_drush_script}"
 fi
