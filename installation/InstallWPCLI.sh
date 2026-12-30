@@ -34,7 +34,7 @@ fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 send_email_script="${HOME}/services/email/SendEmail.sh"
-install_wpcli_script="${HOME}/runtime/installedsoftware/InstallWPCLI.sh"
+#install_wpcli_script="${HOME}/runtime/installedsoftware/InstallWPCLI.sh"
 
 if [ "${1}" != "" ]
 then
@@ -86,6 +86,6 @@ done
 if [ ! -x /usr/local/bin/wp ] && [ "${count}" = "5" ]
 then
 	"${send_email_script}" "INSTALLATION ERROR wp-cli" "I believe that wp-cli hasn't installed correctly, please investigate" "ERROR"
-else
-	"${TOUCH}" "${install_wpcli_script}"
+#else
+#	"${TOUCH}" "${install_wpcli_script}"
 fi
