@@ -34,7 +34,7 @@ fi
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 nala_wrapper="${HOME}/installation/nala_wrapper.sh"
 initialise_datastore_settings_script="${HOME}/services/datastore/InitialiseDatastoreSettings.sh"
-audit_installed_software_script="${HOME}/utilities/processing/AuditInstalledSoftware.sh"
+audit_installed_software_script="${HOME}/installation/AuditInstalledSoftware.sh"
 install_log="${HOME}/logs/installation/core_install-$("${DATE:-date}" +%Y%m%d%H%M%S).log"
 install_log_optional="${HOME}/logs/installation/optional_install-$("${DATE:-date}" +%Y%m%d%H%M%S).log"
 
