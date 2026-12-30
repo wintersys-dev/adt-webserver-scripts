@@ -25,7 +25,7 @@ die() {
 
 get_from_datastore_script="${HOME}/services/datastore/operations/GetFromDatastore.sh"
 send_email_script="${HOME}/services/email/SendEmail.sh"
-install_webserver_script="${HOME}/runtime/installedsoftware/InstallWebserver.sh"
+#install_webserver_script="${HOME}/runtime/installedsoftware/InstallWebserver.sh"
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 
 WEBSITE_URL="$("${extract_config_value_script}" WEBSITEURL)"
@@ -135,4 +135,4 @@ case "${APP_LOWER}" in
 		;;
 esac
 
-"${TOUCH:-touch}" "${install_webserver_script}"
+#"${TOUCH:-touch}" "${install_webserver_script}"
