@@ -39,7 +39,7 @@ extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 run_service_command_script="${HOME}/utilities/processing/RunServiceCommand.sh"
 super_script="${HOME}/utilities/security/Super.sh"
 super_script_2="${HOME}/super/Super.sh"
-initialise_datastore_settings_script="${HOME}/services/datastore/InitialiseDatastoreSettings.sh"
+#initialise_datastore_settings_script="${HOME}/services/datastore/InitialiseDatastoreSettings.sh"
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
 file_system_sync_controller_script="${HOME}/services/datastore/filesystems-sync/lightweight/FileSystemSyncController.sh"
 activate_config_datastore_heavyweight_script="${HOME}/services/datastore/config/ActivateConfigDatastoreHeavyweight.sh"
@@ -54,6 +54,8 @@ get_from_datastore_script="${HOME}/services/datastore/operations/GetFromDatastor
 update_i_ps_script="${HOME}/utilities/processing/UpdateIPs.sh"
 cleanup_after_build_script="${HOME}/utilities/housekeeping/CleanupAfterBuild.sh"
 restart_webserver_script="${HOME}/webserver/RestartWebserver.sh"
+
+
 
 set -x
 
@@ -211,17 +213,17 @@ ROOT_DOMAIN="$(${ECHO} ${WEBSITE_URL} | ${AWK} -F'.' '{$1=""}1' | "${SED}" 's/^ 
 
 cd ${HOME}
 
-"${ECHO}" "${0} Installing Datastore tools"
-"${initialise_datastore_settings_script}"
+#"${ECHO}" "${0} Installing Datastore tools"
+#"${initialise_datastore_settings_script}"
 
-"${ECHO}" "${0} Activating datastore configuration protocol"
-if [ "$("${extract_build_style_values_script}" "DATASTORECONFIGSTYLE" | ${AWK} -F':' '{print $NF}')" = "lightweight" ]
-then
-	"${file_system_sync_controller_script}" "/var/lib/adt-config" "config" &
-elif [ "$("${extract_build_style_values_script}" "DATASTORECONFIGSTYLE" | ${AWK} -F':' '{print $NF}')" = "heavyweight" ]
-then
-	"${activate_config_datastore_heavyweight_script}" &
-fi
+#"${ECHO}" "${0} Activating datastore configuration protocol"
+#if [ "$("${extract_build_style_values_script}" "DATASTORECONFIGSTYLE" | ${AWK} -F':' '{print $NF}')" = "lightweight" ]
+#then#
+#	"${file_system_sync_controller_script}" "/var/lib/adt-config" "config" &
+#elif [ "$("${extract_build_style_values_script}" "DATASTORECONFIGSTYLE" | ${AWK} -F':' '{print $NF}')" = "heavyweight" ]
+#then#
+#	"${activate_config_datastore_heavyweight_script}" &
+#fi
 
 "${ECHO}" "${0} $(${DATE}): Setting up the Firewall"
 "${setup_firewall_script}"
