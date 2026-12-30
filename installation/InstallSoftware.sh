@@ -5,7 +5,7 @@
 #:              package installs and runs only runtime identity, datastore, app & vhost setup.
 #: Author:      Peter Winter
 #: Date:        30/12/2026
-#: Version:     2.0
+#: Version:     2.1
 set -eu
 
 if [ -r /home/homedir.dat ]
@@ -35,6 +35,7 @@ check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 nala_wrapper="${HOME}/installation/nala_wrapper.sh"
 install_log="${HOME}/logs/installation/core_install-$("${DATE:-date}" +%Y%m%d%H%M%S).log"
 install_log_optional="${HOME}/logs/installation/optional_install-$("${DATE:-date}" +%Y%m%d%H%M%S).log"
+initialise_datastore_settings_script="${HOME}/services/datastore/InitialiseDatastoreSettings.sh"
 
 # Golden-snapshot fast-path: skip OS package installs and run runtime configuration only
 if [ -r /etc/wintersys-installedsoftware.manifest ]
@@ -47,7 +48,7 @@ then
 		[ -n "${MARKER_NAME}" ] && "${TOUCH:-touch}" "${HOME}/runtime/installedsoftware/${MARKER_NAME}"
 	done < /etc/wintersys-installedsoftware.manifest
 
-	"${HOME}/services/datastore/InitialiseDatastoreSettings.sh" >>"${install_log}" 2>&1
+	"${initialise_datastore_settings_script}" >>"${install_log}" 2>&1
 
 	HOST_NAME="$("${HOSTNAME:-hostname}")"
 	case "${HOST_NAME}" in
@@ -93,6 +94,7 @@ fi
 "${nala_wrapper}" install -y --no-install-recommends curl jq psmisc s3cmd rclone python3 python3-venv python3-pip >>"${install_log}" 2>&1
 
 "${HOME}/installation/InstallS5CMD.sh" >>"${install_log}" 2>&1
-"${HOME}/services/datastore/InitialiseDatastoreSettings.sh" >>"${install_log}" 2>&1
+"${initialise_datastore_settings_script}" >>"${install_log}" 2>&1
 "${HOME}/installation/InstallBaseSoftwarePackages.sh" >>"${install_log}" 2>&1
 "${HOME}/installation/InstallOptionalSoftware.sh" >>"${install_log_optional}" 2>&1
+
