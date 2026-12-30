@@ -44,9 +44,8 @@ fi
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 store_config_value_script="${HOME}/utilities/config/StoreConfigValue.sh"
-#install_application_language_script="${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh"
 
-if [ "$("${check_config_value_script}" APPLICATIONLANGUAGE:PHP)" = "1" ]
+if [ "$("${check_config_value_script}" APPLICATIONLANGUAGE:PHP)" = "1" ] && ! command -v php >/dev/null 2>&1 && [ ! -x /usr/bin/php ]
 then
 	LANG_CONF="${HOME}/installation/php/language.conf"
 	[ -r "${LANG_CONF}" ] || { "${PRINTF:-printf}" "ERROR: Missing language config: %s\n" "${LANG_CONF}" >&2; exit 1; }
@@ -88,7 +87,5 @@ then
 	fi
 fi
 
-#"${MKDIR:-mkdir}" -p "$("${DIRNAME:-dirname}" "${install_application_language_script}")"
-#"${TOUCH:-touch}" "${install_application_language_script}"
 
 
