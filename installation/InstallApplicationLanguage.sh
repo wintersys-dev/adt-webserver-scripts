@@ -80,7 +80,7 @@ then
  #               ALL_EXTENSIONS="${BASE_EXTENSIONS}"
   #              [ -n "${APP_MODULES}" ] && ALL_EXTENSIONS="${ALL_EXTENSIONS},${APP_MODULES}"
 
-                BASE_EXTENSIONS="xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
+               # BASE_EXTENSIONS="xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
                 APP_MODULES=""
                 if [ -r "${HOME}/runtime/application.dat" ]
                 then
