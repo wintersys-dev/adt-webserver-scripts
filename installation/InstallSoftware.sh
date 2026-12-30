@@ -37,6 +37,10 @@ audit_installed_software_script="${HOME}/utilities/processing/AuditInstalledSoft
 install_log="${HOME}/logs/installation/core_install-$("${DATE:-date}" +%Y%m%d%H%M%S).log"
 install_log_optional="${HOME}/logs/installation/optional_install-$("${DATE:-date}" +%Y%m%d%H%M%S).log"
 
+
+trap '[ -r "${audit_installed_software_script}" ] && /bin/sh "${audit_installed_software_script}" >>"${install_log}" 2>&1 || true' EXIT
+
+
 # Golden-snapshot fast-path: skip OS/binary installs and run runtime configuration only
 if [ -f /etc/wintersys-golden-image ]
 then
@@ -66,7 +70,6 @@ then
 			;;
 	esac
 
-	[ -x "${audit_installed_software_script}" ] && "${audit_installed_software_script}" >>"${install_log}" 2>&1
 	"${PRINTF:-printf}" "GOLDEN IMAGE FAST-TRACK COMPLETE.\n"
 	exit 0
 fi
@@ -92,4 +95,6 @@ fi
 "${initialise_datastore_settings_script}" >>"${install_log}" 2>&1
 "${HOME}/installation/InstallBaseSoftwarePackages.sh" >>"${install_log}" 2>&1
 "${HOME}/installation/InstallOptionalSoftware.sh" >>"${install_log_optional}" 2>&1
-[ -x "${audit_installed_software_script}" ] && "${audit_installed_software_script}" >>"${install_log}" 2>&1
+
+"${PRINTF:-printf}" "STANDARD FRESH BUILD COMPLETED.\n"
+exit 0
