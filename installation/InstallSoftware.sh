@@ -53,20 +53,20 @@ then
 	case "${HOST_NAME}" in
 		ws-*)
 			"${HOME}/application/InstallApplication.sh" >>"${install_log_optional}" 2>&1
-			if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
-			then
+		#	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
+	#		then
 				"${HOME}/installation/InstallApplicationLanguage.sh" >>"${install_log_optional}" 2>&1
-			fi
+	#		fi
 			"${HOME}/installation/InstallWebserver.sh" >>"${install_log_optional}" 2>&1
 			;;
 		rp-*)
 			"${HOME}/installation/InstallReverseProxy.sh" >>"${install_log_optional}" 2>&1
 			;;
 		*-auth-*)
-			if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
-			then
+	#		if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
+	#		then
 				"${HOME}/installation/InstallApplicationLanguage.sh" >>"${install_log_optional}" 2>&1
-			fi
+	#		fi
 			"${HOME}/installation/InstallAuthenticator.sh" >>"${install_log_optional}" 2>&1
 			;;
 	esac
