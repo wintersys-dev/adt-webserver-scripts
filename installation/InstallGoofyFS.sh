@@ -40,7 +40,7 @@ install_lib_fuse2_script="${HOME}/installation/InstallLibFuse2.sh"
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 clone_repository_script="${HOME}/services/git/CloneRepository.sh"
 send_email_script="${HOME}/services/email/SendEmail.sh"
-install_goofy_fs_script="${HOME}/runtime/installedsoftware/InstallGoofyFS.sh"
+#install_goofy_fs_script="${HOME}/runtime/installedsoftware/InstallGoofyFS.sh"
 
 if [ "${1}" != "" ]
 then
@@ -113,6 +113,6 @@ done
 if [ ! -x /usr/bin/goofys ] && [ "${count}" = "5" ]
 then
 	"${send_email_script}" "INSTALLATION ERROR GOOFYS" "I believe that goofys hasn't installed correctly, please investigate" "ERROR"
-else
-	"${TOUCH}" "${install_goofy_fs_script}"
+#else
+#	"${TOUCH}" "${install_goofy_fs_script}"
 fi
