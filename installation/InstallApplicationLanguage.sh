@@ -44,7 +44,7 @@ fi
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 store_config_value_script="${HOME}/utilities/config/StoreConfigValue.sh"
-install_application_language_script="${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh"
+#install_application_language_script="${HOME}/runtime/installedsoftware/InstallApplicationLanguage.sh"
 
 if [ "$("${check_config_value_script}" APPLICATIONLANGUAGE:PHP)" = "1" ]
 then
@@ -88,7 +88,7 @@ then
 	fi
 fi
 
-"${MKDIR:-mkdir}" -p "$("${DIRNAME:-dirname}" "${install_application_language_script}")"
-"${TOUCH:-touch}" "${install_application_language_script}"
+#"${MKDIR:-mkdir}" -p "$("${DIRNAME:-dirname}" "${install_application_language_script}")"
+#"${TOUCH:-touch}" "${install_application_language_script}"
 
 
