@@ -6,6 +6,7 @@
 #: Date:        30/12/2026
 #: Version:     2.2
 set -eu
+set -x
 
 if [ -r /home/homedir.dat ]
 then
