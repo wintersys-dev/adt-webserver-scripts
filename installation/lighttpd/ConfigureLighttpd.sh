@@ -1,10 +1,10 @@
 #!/bin/sh
 #: Name:        ConfigureLighttpd.sh
-#: Purpose:     Renders Lighttpd vhost, SSL, PHP-FPM routing & permissions, then activates lighttpd.
+#: Purpose:     Renders Lighttpd vhost, SSL, PHP-FPM & reverse proxy routing, then activates lighttpd.
 #:              Safe to run on both fresh builds and golden snapshot deployments.
 #: Author:      Peter Winter
-#: Date:        29/12/2026
-#: Version:     3.0
+#: Date:        31/12/2026
+#: Version:     3.1
 set -eu
 umask 022
 
@@ -38,7 +38,10 @@ SSL_KEY=""
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
 TEMPLATE_DIR="${TEMPLATE_DIR:-${SCRIPT_DIR}/templates}"
+MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
 APP_DIR="${APP_DIR:-${SCRIPT_DIR}/apps}"
+LIGHTTPD_MODULES_MANIFEST="${LIGHTTPD_MODULES_MANIFEST:-${MANIFEST_DIR}/modules.manifest}"
+UNIT="/etc/systemd/system/lighttpd.service"
 
 LIGHTTPD_BIN="/usr/sbin/lighttpd"
 CONFIGDIR="/etc/lighttpd"
@@ -74,6 +77,10 @@ DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
 APP_TEMPLATE="${APP_DIR}/${LIGHTTPD_APP}.conf"
 [ -r "${APP_TEMPLATE}" ] || die "Unsupported app profile: ${LIGHTTPD_APP}"
 
+if [ -r "${MANIFEST_DIR}/${LIGHTTPD_APP}.manifest" ]; then
+	LIGHTTPD_MODULES_MANIFEST="${MANIFEST_DIR}/${LIGHTTPD_APP}.manifest"
+fi
+
 if [ -n "${SSL_CERT}" ] || [ -n "${SSL_KEY}" ]; then
 	[ -n "${SSL_CERT}" ] && [ -n "${SSL_KEY}" ] || die "Both --ssl-cert and --ssl-key must be provided together"
 	[ -r "${SSL_CERT}" ] || die "Unreadable SSL cert: ${SSL_CERT}"
@@ -106,10 +113,27 @@ render_template() {
 
 "${GETENT}" group "${LIGHTTPD_USER}" >/dev/null 2>&1 || "${GROUPADD}" --system "${LIGHTTPD_USER}"
 "${ID:-id}" "${LIGHTTPD_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${LIGHTTPD_USER}" --home-dir /nonexistent --shell /usr/sbin/nologin "${LIGHTTPD_USER}"
-"${MKDIR:-mkdir}" -p "${WEBROOT}" "${LOGDIR}" "${CONFIGDIR}/conf-enabled" /run/lighttpd
+"${MKDIR:-mkdir}" -p "${WEBROOT}" "${LOGDIR}" "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/snippets" /run/lighttpd
 
 log "Configuring Lighttpd vhost and modules (app: ${LIGHTTPD_APP}, server_name: ${SERVER_NAME})"
 [ -r "${TEMPLATE_DIR}/lighttpd.conf.tpl" ] && render_template "${TEMPLATE_DIR}/lighttpd.conf.tpl" "${CONFIGDIR}/lighttpd.conf"
+
+"${RM:-rm}" -f "${CONFIGDIR}"/conf-enabled/*.conf
+
+if [ "${LIGHTTPD_APP}" = "reverseproxy" ]; then
+	: > "${CONFIGDIR}/snippets/upstream-webservers.conf"
+	: > "${CONFIGDIR}/snippets/proxy-access.conf"
+	: > "${CONFIGDIR}/snippets/asset-redirects.conf"
+
+	if [ -d "${HOME}/runtime/webserverips" ]; then
+		for IP_FILE in "${HOME}/runtime/webserverips"/*; do
+			[ -f "${IP_FILE}" ] || continue
+			WS_IP="$(basename "${IP_FILE}")"
+			"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443 ),\n' "${WS_IP}" >> "${CONFIGDIR}/snippets/upstream-webservers.conf"
+		done
+	fi
+fi
+
 render_template "${APP_TEMPLATE}" "${CONFIGDIR}/conf-enabled/50-app-routes.conf"
 
 if [ -n "${SSL_CERT}" ] && [ -r "${TEMPLATE_DIR}/vhost-https.conf.tpl" ]; then
@@ -124,9 +148,10 @@ fi
 
 "${CHOWN:-chown}" -R "${LIGHTTPD_USER}:${LIGHTTPD_USER}" "${WEBROOT}" "${LOGDIR}" /run/lighttpd
 "${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
-"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf-enabled"
-"${CHMOD:-chmod}" 644 "${CONFIGDIR}/lighttpd.conf" "${CONFIGDIR}"/conf-enabled/*.conf
+"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/snippets"
+"${CHMOD:-chmod}" 644 "${CONFIGDIR}/lighttpd.conf" "${CONFIGDIR}"/conf-enabled/*.conf "${CONFIGDIR}"/snippets/*.conf
 
+"${SYSTEMCTL:-systemctl}" unmask lighttpd.service >/dev/null 2>&1 || true
 driver_register_services
 "${SYSTEMCTL:-systemctl}" daemon-reload
 "${RUN_SERVICE_COMMAND}" lighttpd enable || die "Failed to enable lighttpd service."
