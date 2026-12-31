@@ -1,0 +1,15 @@
+# Wintersys Agile Deployment Toolkit - Lighttpd Modules Manifest
+# Shared single source of truth for lighttpd.conf server.modules
+
+mod_indexfile
+mod_access
+mod_alias
+mod_redirect
+mod_rewrite
+mod_setenv
+mod_fastcgi
+mod_deflate
+mod_expire
+mod_accesslog
+mod_dirlisting
+mod_staticfile
