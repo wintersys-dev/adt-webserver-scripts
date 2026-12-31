@@ -36,6 +36,8 @@ NGINX_USER="www-data"
 SERVER_NAME="_"
 SSL_CERT=""
 SSL_KEY=""
+NGINX_FLAVOR="nginx"
+NGINX_BRANCH="mainline"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
