@@ -2,27 +2,28 @@
 #: Name:        source.sh
 #: Purpose:     Source compilation driver for NGINX & freenginx (with PGP verification)
 #: Author:      Peter Winter
-#: Date:        24/12/2026
-#: Version:     1.1
+#: Date:        31/12/2026
+#: Version:     1.2
 #: Requires:    build-essential wget ca-certificates gnupg libpcre2-dev zlib1g-dev libssl-dev
 
-NGINX_MANIFEST_FILE="${NGINX_MANIFEST_FILE:-${DRIVER_DIR}/nginx_configure.manifest}"
+NGINX_FLAVOR="${NGINX_FLAVOR:-nginx}"
+NGINX_MANIFEST_FILE="${NGINX_MODULES_MANIFEST:-${NGINX_MANIFEST_FILE:-${SCRIPT_DIR}/manifests/modules.manifest}}"
 NGINX_RELEASES_DIR="/opt/nginx/releases"
 NGINX_CURRENT_LINK="/opt/nginx/current"
 
 driver_check_dependencies() {
-        [ -n "${NGINX_VERSION}" ] || die "--version is required for --driver source (e.g. 1.31.11)"
-        [ -r "${NGINX_MANIFEST_FILE}" ] || die "Missing configure manifest: ${NGINX_MANIFEST_FILE}"
+	[ -n "${NGINX_VERSION}" ] || die "--version is required for --driver source (e.g. 1.28.0)"
+	[ -r "${NGINX_MANIFEST_FILE}" ] || die "Missing configure manifest: ${NGINX_MANIFEST_FILE}"
 
-        for CMD in "${WGET:-wget}" "${GPG:-gpg}" "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
-        do
-                command -v "${CMD}" >/dev/null 2>&1 || die "Missing build/system dependency: ${CMD}"
-        done
-        [ -x /usr/bin/tar ] || die "Missing /usr/bin/tar"
+	for CMD in "${WGET:-wget}" "${GPG:-gpg}" "${MAKE:-make}" "${CC:-cc}" "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
+	do
+		command -v "${CMD}" >/dev/null 2>&1 || die "Missing build/system dependency: ${CMD}"
+	done
+	[ -x /usr/bin/tar ] || die "Missing /usr/bin/tar"
 }
 
 driver_check_existing() {
-        [ ! -e "${NGINX_RELEASES_DIR}/${NGINX_FLAVOR}-${NGINX_VERSION}" ] || die "Release directory already exists: ${NGINX_RELEASES_DIR}/${NGINX_FLAVOR}-${NGINX_VERSION}"
+	[ ! -e "${NGINX_RELEASES_DIR}/${NGINX_FLAVOR}-${NGINX_VERSION}" ] || die "Release directory already exists: ${NGINX_RELEASES_DIR}/${NGINX_FLAVOR}-${NGINX_VERSION}"
 }
 
 driver_acquire_software() {
@@ -78,43 +79,42 @@ driver_acquire_software() {
 		|| die "Failed to extract ${TARBALL}"
 }
 
-
 driver_install_software() {
-	SRC_DIR="${TMP}/php-${PHP_VERSION}"
+	SRC_DIR="${TMP}/${NGINX_FLAVOR}-${NGINX_VERSION}"
 	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 
-	RELEASE_DIR="${PHP_RELEASES_DIR}/php-${PHP_VERSION}"
-	CONFIG_BASE="/etc/php/${MAJOR_MINOR}"
-	BUILD_LOG="${TMP}/php-build.log"
-	"${MKDIR:-mkdir}" -p "${RELEASE_DIR}" "${CONFIG_BASE}/cli/conf.d" "${CONFIG_BASE}/fpm/pool.d" "${CONFIG_BASE}/fpm/conf.d"
+	RELEASE_DIR="${NGINX_RELEASES_DIR}/${NGINX_FLAVOR}-${NGINX_VERSION}"
+	BUILD_LOG="${TMP}/nginx-build.log"
+	"${MKDIR:-mkdir}" -p "${RELEASE_DIR}" /etc/nginx /var/log/nginx /var/cache/nginx/client_temp /var/cache/nginx/proxy_temp /var/cache/nginx/fastcgi_temp /var/cache/nginx/uwsgi_temp /var/cache/nginx/scgi_temp
 
 	BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
 
-	log "Configuring and compiling PHP ${PHP_VERSION} using ${PHP_MANIFEST_BUILD} (jobs: ${BUILD_JOBS})"
+	log "Configuring and compiling ${NGINX_FLAVOR} ${NGINX_VERSION} using ${NGINX_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
 	if ! (
 		cd "${SRC_DIR}" || exit 1
 		set -- \
 			--prefix="${RELEASE_DIR}" \
-			--sysconfdir="${CONFIG_BASE}" \
-			--with-config-file-path="${CONFIG_BASE}/cli" \
-			--with-config-file-scan-dir="${CONFIG_BASE}/cli/conf.d"
+			--sbin-path="${RELEASE_DIR}/sbin/nginx" \
+			--modules-path="${RELEASE_DIR}/modules" \
+			--conf-path=/etc/nginx/nginx.conf \
+			--error-log-path=/var/log/nginx/error.log \
+			--http-log-path=/var/log/nginx/access.log \
+			--pid-path=/run/nginx.pid \
+			--lock-path=/run/nginx.lock \
+			--http-client-body-temp-path=/var/cache/nginx/client_temp \
+			--http-proxy-temp-path=/var/cache/nginx/proxy_temp \
+			--http-fastcgi-temp-path=/var/cache/nginx/fastcgi_temp \
+			--http-uwsgi-temp-path=/var/cache/nginx/uwsgi_temp \
+			--http-scgi-temp-path=/var/cache/nginx/scgi_temp \
+			--user="${NGINX_USER}" \
+			--group="${NGINX_USER}"
 
 		while IFS= read -r LINE || [ -n "${LINE}" ]
 		do
 			LINE="$("${PRINTF:-printf}" '%s' "${LINE}" | "${SED:-sed}" -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
 			[ -n "${LINE}" ] || continue
-			[ "${CLI_ONLY}" -eq 1 ] && case "${LINE}" in *fpm*) continue ;; esac
 			eval "set -- \"\$@\" ${LINE}"
-		done < "${PHP_MANIFEST_BUILD}"
-
-		(
-			while :; do
-				sleep 30
-				[ -f "${BUILD_LOG}" ] && "${PRINTF:-printf}" "  ... still compiling PHP %s (%s log lines)\n" "${PHP_VERSION}" "$("${WC:-wc}" -l < "${BUILD_LOG}")"
-			done
-		) &
-		HEARTBEAT_PID=$!
-		trap 'kill "${HEARTBEAT_PID}" 2>/dev/null || true' EXIT
+		done < "${NGINX_MANIFEST_FILE}"
 
 		./configure "$@" >"${BUILD_LOG}" 2>&1 || exit 1
 		"${MAKE:-make}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
@@ -122,32 +122,22 @@ driver_install_software() {
 	)
 	then
 		"${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
-		die "PHP source compilation failed"
+		die "${NGINX_FLAVOR} source compilation failed"
 	fi
-
-	install_pecl_extensions
 
 	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
-	"${LN:-ln}" -sfn "${RELEASE_DIR}" "${PHP_CURRENT_LINK}"
-	"${LN:-ln}" -sfn "${PHP_CURRENT_LINK}/bin/php" "${PHP_BIN}"
-
-	if [ "${CLI_ONLY}" -eq 0 ]; then
-		"${LN:-ln}" -sfn "${PHP_CURRENT_LINK}/sbin/php-fpm" "/usr/sbin/${PHP_PREFIX}-fpm"
-		"${LN:-ln}" -sfn "${PHP_CURRENT_LINK}/sbin/php-fpm" /usr/sbin/php-fpm
-		[ -f "${CONFIG_BASE}/php-fpm.conf" ] || "${CP:-cp}" "${CONFIG_BASE}/php-fpm.conf.default" "${CONFIG_BASE}/php-fpm.conf"
-		"${SED:-sed}" -i "s|^include=.*|include=${CONFIG_BASE}/fpm/pool.d/*.conf|" "${CONFIG_BASE}/php-fpm.conf"
-		[ -f "${CONFIG_BASE}/fpm/pool.d/www.conf" ] || "${CP:-cp}" "${CONFIG_BASE}/php-fpm.d/www.conf.default" "${CONFIG_BASE}/fpm/pool.d/www.conf"
-	fi
+	"${LN:-ln}" -sfn "${RELEASE_DIR}" "${NGINX_CURRENT_LINK}"
+	"${LN:-ln}" -sfn "${NGINX_CURRENT_LINK}/sbin/nginx" "${NGINX_BIN}"
 }
 
 driver_configure_backend() {
-        if [ ! -f "${CONFIGDIR}/mime.types" ] && [ -f "${NGINX_CURRENT_LINK}/conf/mime.types" ]; then
-                "${CP:-cp}" "${NGINX_CURRENT_LINK}/conf/mime.types" "${CONFIGDIR}/mime.types"
-        fi
+	if [ ! -f "${CONFIGDIR}/mime.types" ] && [ -f "${NGINX_CURRENT_LINK}/conf/mime.types" ]; then
+		"${CP:-cp}" "${NGINX_CURRENT_LINK}/conf/mime.types" "${CONFIGDIR}/mime.types"
+	fi
 }
 
 driver_register_services() {
-        "${CAT:-cat}" > "${UNIT}" <<EOF
+	"${CAT:-cat}" > "${UNIT}" <<EOF
 [Unit]
 Description=${NGINX_FLAVOR} HTTP and reverse proxy server (Source Build)
 After=network-online.target remote-fs.target nss-lookup.target
@@ -165,5 +155,6 @@ KillMode=mixed
 [Install]
 WantedBy=multi-user.target
 EOF
-        "${CHMOD:-chmod}" 644 "${UNIT}"
+	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
