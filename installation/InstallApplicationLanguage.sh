@@ -2,8 +2,8 @@
 #: Name:        InstallApplicationLanguage.sh
 #: Purpose:     Wintersys Agile Deployment Toolkit script (InstallApplicationLanguage.sh).
 #: Author:      Peter Winter
-#: Date:        25/12/2026
-#: Version:     2.1
+#: Date:        31/12/2026
+#: Version:     2.2
 #:
 #: Usage:       InstallApplicationLanguage.sh [options]
 #:              InstallApplicationLanguage.sh [-h|--help]
@@ -19,7 +19,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 # You should have received a copy of the GNU General Public License
-# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
+# along with The Wintersys Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
 set -eu
 
@@ -60,44 +60,31 @@ then
                 fi
         fi
 
-        if ! command -v php >/dev/null 2>&1 && [ ! -x /usr/bin/php ]
+        INSTALL_CMD="$("${GREP:-grep}" -v '^[[:space:]]*#' "${LANG_CONF}" | "${GREP:-grep}" -v '^[[:space:]]*$' | "${HEAD:-head}" -n 1)"
+        [ -n "${INSTALL_CMD}" ] || { "${PRINTF:-printf}" "ERROR: No active command found in %s\n" "${LANG_CONF}" >&2; exit 1; }
+
+        EXPANDED_CMD="$("${PRINTF:-printf}" '%s' "${INSTALL_CMD}" | "${SED:-sed}" "s|\${HOME}|${HOME}|g; s|\$HOME|${HOME}|g")"
+
+        PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION' 2>/dev/null || true)"
+        [ -n "${PHP_VERSION}" ] || PHP_VERSION="auto"
+
+        BASE_EXTENSIONS="xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
+        APP_MODULES=""
+        if [ -r "${HOME}/runtime/application.dat" ]
         then
-                INSTALL_CMD="$("${GREP:-grep}" -v '^[[:space:]]*#' "${LANG_CONF}" | "${GREP:-grep}" -v '^[[:space:]]*$' | "${HEAD:-head}" -n 1)"
-                [ -n "${INSTALL_CMD}" ] || { "${PRINTF:-printf}" "ERROR: No active command found in %s\n" "${LANG_CONF}" >&2; exit 1; }
-
-                EXPANDED_CMD="$("${PRINTF:-printf}" '%s' "${INSTALL_CMD}" | "${SED:-sed}" "s|\${HOME}|${HOME}|g; s|\$HOME|${HOME}|g")"
-
-                PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION' 2>/dev/null || true)"
-                [ -n "${PHP_VERSION}" ] || PHP_VERSION="auto"
-
-             #   BASE_EXTENSIONS="apcu,xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
-             #   APP_MODULES=""
-             #   if [ -r "${HOME}/runtime/application.dat" ]
-             #   then
-             #           APP_MODULES="$("${GREP:-grep}" "^PHP_MODULES:" "${HOME}/runtime/application.dat" 2>/dev/null | "${SED:-sed}" -e 's/^PHP_MODULES://g' -e 's/:/,/g' || true)"
-             #   fi##
-#
- #               ALL_EXTENSIONS="${BASE_EXTENSIONS}"
-  #              [ -n "${APP_MODULES}" ] && ALL_EXTENSIONS="${ALL_EXTENSIONS},${APP_MODULES}"
-
-               # BASE_EXTENSIONS="xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
-                APP_MODULES=""
-                if [ -r "${HOME}/runtime/application.dat" ]
-                then
-                        APP_MODULES="$("${GREP:-grep}" "^PHP_MODULES:" "${HOME}/runtime/application.dat" 2>/dev/null | "${SED:-sed}" -e 's/^PHP_MODULES://g' -e 's/:/,/g' || true)"
-                fi
-
-                ALL_EXTENSIONS="$("${PRINTF:-printf}" '%s,%s\n' "${BASE_EXTENSIONS}" "${APP_MODULES}" | "${TR:-tr}" ',' '\n' | "${GREP:-grep}" -v '^$' | "${SORT:-sort}" -u | "${PASTE:-paste}" -sd',' -)"
-
-                VERSION_ARG=""
-                case " ${EXPANDED_CMD} " in
-                        *" --version "*) ;;
-                        *) VERSION_ARG="--version ${PHP_VERSION}" ;;
-                esac
-
-                # shellcheck disable=SC2086
-                ${EXPANDED_CMD} ${VERSION_ARG} --extensions "${ALL_EXTENSIONS}"
+                APP_MODULES="$("${GREP:-grep}" "^PHP_MODULES:" "${HOME}/runtime/application.dat" 2>/dev/null | "${SED:-sed}" -e 's/^PHP_MODULES://g' -e 's/:/,/g' || true)"
         fi
+
+        ALL_EXTENSIONS="$("${PRINTF:-printf}" '%s,%s\n' "${BASE_EXTENSIONS}" "${APP_MODULES}" | "${TR:-tr}" ',' '\n' | "${GREP:-grep}" -vE '^(|apcu)$' | "${SORT:-sort}" -u | "${PASTE:-paste}" -sd',' -)"
+
+        VERSION_ARG=""
+        case " ${EXPANDED_CMD} " in
+                *" --version "*) ;;
+                *) VERSION_ARG="--version ${PHP_VERSION}" ;;
+        esac
+
+        # shellcheck disable=SC2086
+        ${EXPANDED_CMD} ${VERSION_ARG} --extensions "${ALL_EXTENSIONS}"
 
         if [ "${PHP_VERSION}" = "auto" ] && [ -x "${store_config_value_script}" ]
         then
