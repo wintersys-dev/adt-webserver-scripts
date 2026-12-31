@@ -163,7 +163,7 @@ else
 	PRIMARY_SERVER_NAME="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${AWK:-awk}" '{print $1}')"
 	SERVER_NAME_LINE="server.name = \"${PRIMARY_SERVER_NAME}\""
 	ESCAPED_HOSTS="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${SED:-sed}" -e 's/\./\\./g' -e 's/[[:space:]]\{1,\}/|/g')"
-	HOST_CONDITION="=~ \"^(${ESCAPED_HOSTS})(:.*)?\$\""
+	HOST_CONDITION="=~ \"^(${ESCAPED_HOSTS}|localhost|127\\.0\\.0\\.1|10\\.[0-9.]+|172\\.(1[6-9]|2[0-9]|3[0-1])\\.[0-9.]+|192\\.168\\.[0-9.]+)(:.*)?\$\""
 fi
 
 log "Configuring Lighttpd vhost and modules (app: ${LIGHTTPD_APP}, server_name: ${SERVER_NAME})"
