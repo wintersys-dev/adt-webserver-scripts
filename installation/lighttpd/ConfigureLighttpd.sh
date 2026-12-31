@@ -200,6 +200,9 @@ if [ "${LIGHTTPD_APP}" = "reverseproxy" ]; then
 			"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443 ),\n' "${WS_IP}" >> "${CONFIGDIR}/snippets/upstream-webservers.conf"
 		done
 	fi
+	if [ ! -s "${CONFIGDIR}/snippets/upstream-webservers.conf" ]; then
+		"${PRINTF:-printf}" '        ( "host" => "127.0.0.1", "port" => 443 ),\n' >> "${CONFIGDIR}/snippets/upstream-webservers.conf"
+	fi
 fi
 
 render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
