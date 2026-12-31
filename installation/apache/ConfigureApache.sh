@@ -82,6 +82,10 @@ for TPL in apache2.conf.tpl ssl-hardened.conf vhost-http.conf.tpl vhost-https.co
 	[ -r "${TEMPLATE_DIR}/${TPL}" ] || die "Missing template file: ${TEMPLATE_DIR}/${TPL}"
 done
 
+if [ -r "${MANIFEST_DIR}/${APACHE_APP}.manifest" ]; then
+	APACHE_MODULES_MANIFEST="${MANIFEST_DIR}/${APACHE_APP}.manifest"
+fi
+
 if [ -n "${SSL_CERT}" ] || [ -n "${SSL_KEY}" ]; then
 	[ -n "${SSL_CERT}" ] && [ -n "${SSL_KEY}" ] || die "Both --ssl-cert and --ssl-key must be provided together"
 	[ -r "${SSL_CERT}" ] || die "Unreadable SSL cert: ${SSL_CERT}"
