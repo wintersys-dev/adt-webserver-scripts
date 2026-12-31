@@ -2,9 +2,10 @@
 #: Name:        InstallLighttpd.sh
 #: Purpose:     Modular Lighttpd HTTP Server binary installer (nala + source).
 #:              Exits cleanly (0) if Lighttpd is already installed so ConfigureLighttpd.sh can always follow.
+#:              Selects role-specific module manifests automatically when --app is passed for source builds.
 #: Author:      Peter Winter
-#: Date:        29/12/2026
-#: Version:     3.0
+#: Date:        31/12/2026
+#: Version:     3.1
 set -eu
 umask 022
 
@@ -31,10 +32,13 @@ USERADD="${USERADD:-$(command -v useradd 2>/dev/null || "${PRINTF:-printf}" '/us
 DRIVER="nala"
 LIGHTTPD_VERSION=""
 LIGHTTPD_USER="www-data"
+LIGHTTPD_APP="default"
 BUILD_ONLY=0
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
+MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
+LIGHTTPD_MODULES_MANIFEST="${LIGHTTPD_MODULES_MANIFEST:-${MANIFEST_DIR}/modules.manifest}"
 TMP="/var/tmp/lighttpd-install-$$"
 LIGHTTPD_BIN="/usr/sbin/lighttpd"
 
@@ -47,6 +51,7 @@ while [ "$#" -gt 0 ]; do
 		--driver)     DRIVER="$2"; shift 2 ;;
 		--version)    LIGHTTPD_VERSION="$2"; shift 2 ;;
 		--user)       LIGHTTPD_USER="$2"; shift 2 ;;
+		--app)        LIGHTTPD_APP="$2"; shift 2 ;;
 		--build-only) BUILD_ONLY=1; shift 1 ;;
 		*)            shift 1 ;;
 	esac
@@ -57,11 +62,15 @@ case "${DRIVER}" in *[!a-zA-Z0-9_-]*|"") die "Invalid driver: ${DRIVER}" ;; esac
 ARCH="$("${UNAME}" -m)"
 case "${ARCH}" in x86_64|aarch64) ;; *) die "Unsupported architecture: ${ARCH}" ;; esac
 
+if [ -r "${MANIFEST_DIR}/${LIGHTTPD_APP}.manifest" ]; then
+	LIGHTTPD_MODULES_MANIFEST="${MANIFEST_DIR}/${LIGHTTPD_APP}.manifest"
+fi
+
 DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
 [ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
 . "${DRIVER_FILE}"
 
-log "Checking existing Lighttpd installation (driver: ${DRIVER})"
+log "Checking existing Lighttpd installation (driver: ${DRIVER}, app: ${LIGHTTPD_APP})"
 if [ "${BUILD_ONLY}" -eq 0 ] && [ -x "${LIGHTTPD_BIN}" ]; then
 	log "Lighttpd is already installed at ${LIGHTTPD_BIN} — skipping installation."
 	exit 0
@@ -89,3 +98,4 @@ trap 'exit 1' HUP INT TERM
 driver_acquire_software
 driver_install_software
 log "Lighttpd binary installation complete."
+
