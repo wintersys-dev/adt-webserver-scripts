@@ -30,6 +30,8 @@ GROUPADD="${GROUPADD:-$(command -v groupadd 2>/dev/null || "${PRINTF:-printf}" '
 USERADD="${USERADD:-$(command -v useradd 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/useradd')}"
 
 DRIVER="nala"
+NGINX_FLAVOR="nginx"
+NGINX_BRANCH="mainline"
 NGINX_VERSION=""
 NGINX_USER="www-data"
 NGINX_APP="default"
