@@ -2,9 +2,10 @@
 #: Name:        InstallNginx.sh
 #: Purpose:     Modular Nginx HTTP Server binary installer (nala + source).
 #:              Exits cleanly (0) if Nginx is already installed so ConfigureNginx.sh can always follow.
+#:              Selects role-specific module manifests automatically when --app is passed for source builds.
 #: Author:      Peter Winter
-#: Date:        29/12/2026
-#: Version:     3.0
+#: Date:        31/12/2026
+#: Version:     3.1
 set -eu
 umask 022
 
@@ -31,10 +32,13 @@ USERADD="${USERADD:-$(command -v useradd 2>/dev/null || "${PRINTF:-printf}" '/us
 DRIVER="nala"
 NGINX_VERSION=""
 NGINX_USER="www-data"
+NGINX_APP="default"
 BUILD_ONLY=0
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
+MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
+NGINX_MODULES_MANIFEST="${NGINX_MODULES_MANIFEST:-${MANIFEST_DIR}/modules.manifest}"
 TMP="/var/tmp/nginx-install-$$"
 NGINX_BIN="/usr/sbin/nginx"
 
@@ -47,6 +51,7 @@ while [ "$#" -gt 0 ]; do
 		--driver)     DRIVER="$2"; shift 2 ;;
 		--version)    NGINX_VERSION="$2"; shift 2 ;;
 		--user)       NGINX_USER="$2"; shift 2 ;;
+		--app)        NGINX_APP="$2"; shift 2 ;;
 		--build-only) BUILD_ONLY=1; shift 1 ;;
 		*)            shift 1 ;;
 	esac
@@ -57,11 +62,15 @@ case "${DRIVER}" in *[!a-zA-Z0-9_-]*|"") die "Invalid driver: ${DRIVER}" ;; esac
 ARCH="$("${UNAME}" -m)"
 case "${ARCH}" in x86_64|aarch64) ;; *) die "Unsupported architecture: ${ARCH}" ;; esac
 
+if [ -r "${MANIFEST_DIR}/${NGINX_APP}.manifest" ]; then
+	NGINX_MODULES_MANIFEST="${MANIFEST_DIR}/${NGINX_APP}.manifest"
+fi
+
 DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
 [ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
 . "${DRIVER_FILE}"
 
-log "Checking existing Nginx installation (driver: ${DRIVER})"
+log "Checking existing Nginx installation (driver: ${DRIVER}, app: ${NGINX_APP})"
 if [ "${BUILD_ONLY}" -eq 0 ] && [ -x "${NGINX_BIN}" ]; then
 	log "Nginx is already installed at ${NGINX_BIN} — skipping installation."
 	exit 0
@@ -89,3 +98,4 @@ trap 'exit 1' HUP INT TERM
 driver_acquire_software
 driver_install_software
 log "Nginx binary installation complete."
+
