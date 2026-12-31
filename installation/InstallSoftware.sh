@@ -51,7 +51,7 @@ then
 
 	HOST_NAME="$("${HOSTNAME:-hostname}")"
 	case "${HOST_NAME}" in
-		ws-*)
+		ws-*|*-ws-*)
 			#"${HOME}/application/InstallApplication.sh" >>"${install_log_optional}" 2>&1
 		#	if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 	#		then
@@ -60,10 +60,10 @@ then
 			"${HOME}/installation/InstallWebserver.sh" >>"${install_log_optional}" 2>&1
 			"${HOME}/application/InstallApplication.sh" >>"${install_log_optional}" 2>&1
 			;;
-		rp-*)
+		rp-*|*-rp-*)
 			"${HOME}/installation/InstallReverseProxy.sh" >>"${install_log_optional}" 2>&1
 			;;
-		*-auth-*)
+		auth-*|*-auth-*)
 	#		if [ "$("${check_build_style_script}" 'PHP:')" = "1" ]
 	#		then
 				"${HOME}/installation/InstallApplicationLanguage.sh" >>"${install_log_optional}" 2>&1
