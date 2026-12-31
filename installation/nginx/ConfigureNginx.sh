@@ -157,9 +157,10 @@ render_template() {
 "${MKDIR:-mkdir}" -p "${WEBROOT}" "${LOGDIR}" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets" /run/nginx
 
 resolve_auto_sizing
+
 [ "${BIND_ADDRESS}" = "0.0.0.0" ] && LISTEN_DIRECTIVE="${NGINX_PORT}" || LISTEN_DIRECTIVE="${BIND_ADDRESS}:${NGINX_PORT}"
-[ "${BIND_ADDRESS}" = "0.0.0.0" ] && SSL_TCP_LISTEN="443" || SSL_TCP_LISTEN="${BIND_ADDRESS}:443"
-[ "${BIND_ADDRESS}" = "0.0.0.0" ] && SSL_UDP_LISTEN="443" || SSL_UDP_LISTEN="${BIND_ADDRESS}:443"
+[ "${BIND_ADDRESS}" = "0.0.0.0" ] && SSL_TCP_LISTEN="443 ssl" || SSL_TCP_LISTEN="${BIND_ADDRESS}:443 ssl"
+[ "${BIND_ADDRESS}" = "0.0.0.0" ] && SSL_UDP_LISTEN="443 quic reuseport" || SSL_UDP_LISTEN="${BIND_ADDRESS}:443 quic reuseport"
 
 log "Configuring Nginx vhost and modules (app: ${NGINX_APP}, server_name: ${SERVER_NAME})"
 [ -r "${TEMPLATE_DIR}/nginx.conf.tpl" ] && render_template "${TEMPLATE_DIR}/nginx.conf.tpl" "${CONFIGDIR}/nginx.conf"
