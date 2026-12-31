@@ -9,10 +9,11 @@ mod_rewrite
 mod_setenv
 mod_fastcgi
 mod_proxy
+mod_openssl
 mod_deflate
 mod_expire
 mod_accesslog
 mod_dirlisting
 mod_staticfile
-mod_openssl
+
 
