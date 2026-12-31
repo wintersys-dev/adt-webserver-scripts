@@ -97,6 +97,7 @@ do
 	then
 		if is_webserver_healthy "${webserver_ip}"
 		then
+			"${SED:-sed}" -i '/"127\.0\.0\.1"/d' "${LIGHTTPD_UPSTREAM}"
 			"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443 ),\n' "${webserver_ip}" >> "${LIGHTTPD_UPSTREAM}"
 			updated="1"
 		fi
