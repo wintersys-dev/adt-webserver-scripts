@@ -12,6 +12,7 @@ mod_deflate
 mod_expire
 mod_accesslog
 mod_dirlisting
-mod_staticfile
 mod_openssl
 mod_proxy
+mod_staticfile
+
