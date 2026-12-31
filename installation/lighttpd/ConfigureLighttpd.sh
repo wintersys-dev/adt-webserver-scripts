@@ -4,7 +4,7 @@
 #:              Safe to run on both fresh builds and golden snapshot deployments.
 #: Author:      Peter Winter
 #: Date:        31/12/2026
-#: Version:     3.1
+#: Version:     3.2
 set -eu
 umask 022
 
@@ -22,6 +22,7 @@ GETENT="${GETENT:-$(command -v getent 2>/dev/null || "${PRINTF:-printf}" '/usr/b
 GROUPADD="${GROUPADD:-$(command -v groupadd 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/groupadd')}"
 USERADD="${USERADD:-$(command -v useradd 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/useradd')}"
 JOURNALCTL="${JOURNALCTL:-$(command -v journalctl 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/journalctl')}"
+NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
 RUN_SERVICE_COMMAND="${RUN_SERVICE_COMMAND:-${HOME}/utilities/processing/RunServiceCommand.sh}"
 
 DRIVER="nala"
@@ -41,6 +42,7 @@ TEMPLATE_DIR="${TEMPLATE_DIR:-${SCRIPT_DIR}/templates}"
 MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
 APP_DIR="${APP_DIR:-${SCRIPT_DIR}/apps}"
 LIGHTTPD_MODULES_MANIFEST="${LIGHTTPD_MODULES_MANIFEST:-${MANIFEST_DIR}/modules.manifest}"
+LIGHTTPD_SERVER_MODULES="${LIGHTTPD_SERVER_MODULES:-${MANIFEST_DIR}/server_modules.manifest}"
 UNIT="/etc/systemd/system/lighttpd.service"
 
 LIGHTTPD_BIN="/usr/sbin/lighttpd"
@@ -93,6 +95,20 @@ if [ "${LIGHTTPD_APP}" != "static" ] && [ -z "${PHP_SOCKET}" ]; then
 	done
 	[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php-fpm.sock"
 fi
+resolve_auto_sizing() {
+	TOTAL_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo 2>/dev/null || true)"
+	[ -n "${TOTAL_MB}" ] && [ "${TOTAL_MB}" -gt 0 ] || TOTAL_MB=1024
+	CPU_CORES="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
+	[ -n "${CPU_CORES}" ] && [ "${CPU_CORES}" -gt 0 ] || CPU_CORES=1
+
+	LIGHTTPD_MAX_CONNECTIONS=$((TOTAL_MB * 2))
+	[ "${LIGHTTPD_MAX_CONNECTIONS}" -lt 1024 ] && LIGHTTPD_MAX_CONNECTIONS=1024
+	[ "${LIGHTTPD_MAX_CONNECTIONS}" -gt 16384 ] && LIGHTTPD_MAX_CONNECTIONS=16384
+
+	LIGHTTPD_MAX_FDS=$((LIGHTTPD_MAX_CONNECTIONS * 2))
+	LIGHTTPD_MAX_WORKERS="${CPU_CORES}"
+	[ "${LIGHTTPD_MAX_WORKERS}" -gt 8 ] && LIGHTTPD_MAX_WORKERS=8
+}
 
 render_template() {
 	SRC_TPL="$1"; DEST_CONF="$2"
@@ -102,8 +118,12 @@ render_template() {
 		-e "s${SEP}__LOGDIR__${SEP}${LOGDIR}${SEP}g" \
 		-e "s${SEP}__CONFIGDIR__${SEP}${CONFIGDIR}${SEP}g" \
 		-e "s${SEP}__PORT__${SEP}${LIGHTTPD_PORT}${SEP}g" \
-		-e "s${SEP}__BIND_ADDRESS__${SEP}${BIND_ADDRESS}${SEP}g" \
-		-e "s${SEP}__SERVER_NAME__${SEP}${SERVER_NAME}${SEP}g" \
+		-e "s${SEP}__BIND_LINE__${SEP}${BIND_LINE}${SEP}g" \
+		-e "s${SEP}__SERVER_NAME_LINE__${SEP}${SERVER_NAME_LINE}${SEP}g" \
+		-e "s${SEP}__LIGHTTPD_MAX_FDS__${SEP}${LIGHTTPD_MAX_FDS}${SEP}g" \
+		-e "s${SEP}__LIGHTTPD_MAX_CONNECTIONS__${SEP}${LIGHTTPD_MAX_CONNECTIONS}${SEP}g" \
+		-e "s${SEP}__LIGHTTPD_MAX_WORKERS__${SEP}${LIGHTTPD_MAX_WORKERS}${SEP}g" \
+		-e "s${SEP}__HOST_CONDITION__${SEP}${HOST_CONDITION}${SEP}g" \
 		-e "s${SEP}__WEBROOT__${SEP}${WEBROOT}${SEP}g" \
 		-e "s${SEP}__SSL_CERT__${SEP}${SSL_CERT}${SEP}g" \
 		-e "s${SEP}__SSL_KEY__${SEP}${SSL_KEY}${SEP}g" \
@@ -113,9 +133,44 @@ render_template() {
 
 "${GETENT}" group "${LIGHTTPD_USER}" >/dev/null 2>&1 || "${GROUPADD}" --system "${LIGHTTPD_USER}"
 "${ID:-id}" "${LIGHTTPD_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${LIGHTTPD_USER}" --home-dir /nonexistent --shell /usr/sbin/nologin "${LIGHTTPD_USER}"
-"${MKDIR:-mkdir}" -p "${WEBROOT}" "${LOGDIR}" "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/snippets" /run/lighttpd
+"${MKDIR:-mkdir}" -p "${WEBROOT}" "${LOGDIR}" "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/snippets" /run/lighttpd /var/cache/lighttpd/uploads /var/cache/lighttpd/compress
+
+resolve_auto_sizing
+
+if [ "${BIND_ADDRESS}" = "0.0.0.0" ]; then
+	BIND_LINE='# server.bind = "0.0.0.0"'
+else
+	BIND_LINE="server.bind = \"${BIND_ADDRESS}\""
+fi
+
+if [ "${SERVER_NAME}" = "_" ]; then
+	SERVER_NAME_LINE='# server.name = "localhost"'
+	HOST_CONDITION='=~ ".*"'
+else
+	PRIMARY_SERVER_NAME="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${AWK:-awk}" '{print $1}')"
+	SERVER_NAME_LINE="server.name = \"${PRIMARY_SERVER_NAME}\""
+	ESCAPED_HOSTS="$("${PRINTF:-printf}" '%s' "${SERVER_NAME}" | "${SED:-sed}" -e 's/\./\\./g' -e 's/[[:space:]]\{1,\}/|/g')"
+	HOST_CONDITION="=~ \"^(${ESCAPED_HOSTS})(:.*)?\$\""
+fi
 
 log "Configuring Lighttpd vhost and modules (app: ${LIGHTTPD_APP}, server_name: ${SERVER_NAME})"
+{
+	"${PRINTF:-printf}" 'server.modules = (\n'
+	if [ -r "${LIGHTTPD_SERVER_MODULES}" ]; then
+		while IFS= read -r MOD || [ -n "${MOD}" ]; do
+			MOD="$("${PRINTF:-printf}" '%s' "${MOD}" | "${SED:-sed}" -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+			[ -n "${MOD}" ] || continue
+			"${PRINTF:-printf}" '    "%s",\n' "${MOD}"
+		done < "${LIGHTTPD_SERVER_MODULES}"
+	else
+		for MOD in mod_indexfile mod_access mod_alias mod_redirect mod_rewrite mod_setenv mod_fastcgi mod_proxy mod_openssl mod_deflate mod_expire mod_accesslog mod_dirlisting mod_staticfile; do
+			"${PRINTF:-printf}" '    "%s",\n' "${MOD}"
+		done
+	fi
+	"${PRINTF:-printf}" ')\n'
+} > "${CONFIGDIR}/snippets/modules.conf"
+
+[ -r "${TEMPLATE_DIR}/ssl-hardened.conf" ] && "${CP:-cp}" "${TEMPLATE_DIR}/ssl-hardened.conf" "${CONFIGDIR}/snippets/ssl-hardened.conf"
 [ -r "${TEMPLATE_DIR}/lighttpd.conf.tpl" ] && render_template "${TEMPLATE_DIR}/lighttpd.conf.tpl" "${CONFIGDIR}/lighttpd.conf"
 
 "${RM:-rm}" -f "${CONFIGDIR}"/conf-enabled/*.conf
@@ -146,10 +201,11 @@ if [ ! -f "${WEBROOT}/index.html" ] && [ ! -f "${WEBROOT}/index.php" ]; then
 	"${PRINTF:-printf}" '<h1>It works! (lighttpd / %s / %s)</h1>\n' "${DRIVER}" "${LIGHTTPD_APP}" > "${WEBROOT}/index.html"
 fi
 
-"${CHOWN:-chown}" -R "${LIGHTTPD_USER}:${LIGHTTPD_USER}" "${WEBROOT}" "${LOGDIR}" /run/lighttpd
+"${CHOWN:-chown}" -R "${LIGHTTPD_USER}:${LIGHTTPD_USER}" "${WEBROOT}" "${LOGDIR}" /run/lighttpd /var/cache/lighttpd
 "${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
 "${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/snippets"
-"${CHMOD:-chmod}" 644 "${CONFIGDIR}/lighttpd.conf" "${CONFIGDIR}"/conf-enabled/*.conf "${CONFIGDIR}"/snippets/*.conf
+"${CHMOD:-chmod}" 644 "${CONFIGDIR}/lighttpd.conf"
+"${FIND:-find}" "${CONFIGDIR}/conf-enabled" "${CONFIGDIR}/snippets" -maxdepth 1 -name '*.conf' -exec "${CHMOD:-chmod}" 644 {} +
 
 "${SYSTEMCTL:-systemctl}" unmask lighttpd.service >/dev/null 2>&1 || true
 driver_register_services
@@ -164,3 +220,4 @@ fi
 
 "${RUN_SERVICE_COMMAND}" lighttpd is-active >/dev/null 2>&1 || die "lighttpd service is not active."
 "${PRINTF:-printf}" "Lighttpd (%s / app: %s) ready on %s:%s\n" "${DRIVER}" "${LIGHTTPD_APP}" "${BIND_ADDRESS}" "${LIGHTTPD_PORT}"
+
