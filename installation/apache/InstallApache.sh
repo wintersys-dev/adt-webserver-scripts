@@ -2,9 +2,11 @@
 #: Name:        InstallApache.sh
 #: Purpose:     Modular Apache HTTP Server binary installer (nala + source).
 #:              Exits cleanly (0) if Apache is already installed so ConfigureApache.sh can always follow.
+#:              Selects role-specific module manifests (e.g. reverseproxy.manifest, authenticator.manifest)
+#:              automatically when --app is passed for source builds.
 #: Author:      Peter Winter
-#: Date:        29/12/2026
-#: Version:     3.0
+#: Date:        31/12/2026
+#: Version:     3.1
 set -eu
 umask 022
 
@@ -33,10 +35,13 @@ APACHE_VERSION=""
 APR_VERSION="1.7.5"
 APR_UTIL_VERSION="1.6.3"
 APACHE_USER="www-data"
+APACHE_APP="default"
 BUILD_ONLY=0
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
+MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
+APACHE_MODULES_MANIFEST="${APACHE_MODULES_MANIFEST:-${MANIFEST_DIR}/modules.manifest}"
 TMP="/var/tmp/apache-install-$$"
 ARCH=""
 APACHE_BIN="/usr/sbin/apache2"
@@ -52,6 +57,7 @@ while [ "$#" -gt 0 ]; do
 		--apr-version)      APR_VERSION="$2"; shift 2 ;;
 		--apr-util-version) APR_UTIL_VERSION="$2"; shift 2 ;;
 		--user)             APACHE_USER="$2"; shift 2 ;;
+		--app)              APACHE_APP="$2"; shift 2 ;;
 		--build-only)       BUILD_ONLY=1; shift 1 ;;
 		*)                  shift 1 ;;
 	esac
@@ -62,11 +68,15 @@ case "${DRIVER}" in *[!a-zA-Z0-9_-]*|"") die "Invalid driver: ${DRIVER}" ;; esac
 ARCH="$("${UNAME}" -m)"
 case "${ARCH}" in x86_64|aarch64) ;; *) die "Unsupported architecture: ${ARCH}" ;; esac
 
+if [ -r "${MANIFEST_DIR}/${APACHE_APP}.manifest" ]; then
+	APACHE_MODULES_MANIFEST="${MANIFEST_DIR}/${APACHE_APP}.manifest"
+fi
+
 DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
 [ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
 . "${DRIVER_FILE}"
 
-log "Checking existing Apache installation (driver: ${DRIVER})"
+log "Checking existing Apache installation (driver: ${DRIVER}, app: ${APACHE_APP})"
 if [ "${BUILD_ONLY}" -eq 0 ] && [ -x "${APACHE_BIN}" ]; then
 	log "Apache is already installed at ${APACHE_BIN} — skipping installation."
 	exit 0
@@ -94,3 +104,4 @@ trap 'exit 1' HUP INT TERM
 driver_acquire_software
 driver_install_software
 log "Apache binary installation complete."
+
