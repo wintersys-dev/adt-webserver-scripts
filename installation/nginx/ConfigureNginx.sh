@@ -1,10 +1,10 @@
 #!/bin/sh
 #: Name:        ConfigureNginx.sh
-#: Purpose:     Renders Nginx server block, SSL, PHP-FPM routing & permissions, then activates nginx.
+#: Purpose:     Renders Nginx server block, SSL, PHP-FPM & reverse proxy routing, then activates nginx.
 #:              Safe to run on both fresh builds and golden snapshot deployments.
 #: Author:      Peter Winter
-#: Date:        29/12/2026
-#: Version:     3.0
+#: Date:        31/12/2026
+#: Version:     3.1
 set -eu
 umask 022
 
@@ -40,7 +40,10 @@ SSL_KEY=""
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
 TEMPLATE_DIR="${TEMPLATE_DIR:-${SCRIPT_DIR}/templates}"
+MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
 APP_DIR="${APP_DIR:-${SCRIPT_DIR}/apps}"
+NGINX_MODULES_MANIFEST="${NGINX_MODULES_MANIFEST:-${MANIFEST_DIR}/modules.manifest}"
+UNIT="/etc/systemd/system/nginx.service"
 
 NGINX_BIN="/usr/sbin/nginx"
 CONFIGDIR="/etc/nginx"
@@ -75,6 +78,10 @@ DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
 
 APP_TEMPLATE="${APP_DIR}/${NGINX_APP}.conf"
 [ -r "${APP_TEMPLATE}" ] || die "Unsupported app profile: ${NGINX_APP}"
+
+if [ -r "${MANIFEST_DIR}/${NGINX_APP}.manifest" ]; then
+	NGINX_MODULES_MANIFEST="${MANIFEST_DIR}/${NGINX_APP}.manifest"
+fi
 
 if [ -n "${SSL_CERT}" ] || [ -n "${SSL_KEY}" ]; then
 	[ -n "${SSL_CERT}" ] && [ -n "${SSL_KEY}" ] || die "Both --ssl-cert and --ssl-key must be provided together"
@@ -133,6 +140,33 @@ log "Configuring Nginx vhost and modules (app: ${NGINX_APP}, server_name: ${SERV
 render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
 
 "${RM:-rm}" -f "${CONFIGDIR}"/conf.d/*.conf "${CONFIGDIR}"/sites-enabled/*.conf
+
+if [ "${NGINX_APP}" = "reverseproxy" ]; then
+	: > "${CONFIGDIR}/snippets/upstream-webservers.conf"
+	: > "${CONFIGDIR}/snippets/proxy-access.conf"
+	: > "${CONFIGDIR}/snippets/asset-redirects.conf"
+
+	if [ -d "${HOME}/runtime/webserverips" ]; then
+		for IP_FILE in "${HOME}/runtime/webserverips"/*; do
+			[ -f "${IP_FILE}" ] || continue
+			WS_IP="$(basename "${IP_FILE}")"
+			"${PRINTF:-printf}" '    server %s:443 max_fails=3 fail_timeout=30s;\n' "${WS_IP}" >> "${CONFIGDIR}/snippets/upstream-webservers.conf"
+		done
+	fi
+
+	# Nginx requires at least one server entry in an upstream block to pass nginx -t
+	if [ ! -s "${CONFIGDIR}/snippets/upstream-webservers.conf" ]; then
+		"${PRINTF:-printf}" '    server 127.0.0.1:443 down;\n' >> "${CONFIGDIR}/snippets/upstream-webservers.conf"
+	fi
+
+	"${CAT:-cat}" > "${CONFIGDIR}/conf.d/upstream-webservers.conf" <<EOF
+upstream webservers_https {
+    ip_hash;
+    include ${CONFIGDIR}/snippets/upstream-webservers.conf;
+}
+EOF
+fi
+
 if [ -n "${SSL_CERT}" ] && [ -r "${TEMPLATE_DIR}/vhost-https.conf.tpl" ]; then
 	render_template "${TEMPLATE_DIR}/vhost-https.conf.tpl" "${CONFIGDIR}/sites-enabled/default.conf"
 elif [ -r "${TEMPLATE_DIR}/vhost-http.conf.tpl" ]; then
@@ -145,9 +179,11 @@ fi
 
 "${CHOWN:-chown}" -R "${NGINX_USER}:${NGINX_USER}" "${WEBROOT}" "${LOGDIR}" /run/nginx
 "${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
-"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/snippets"
+"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets"
 "${CHMOD:-chmod}" 644 "${CONFIGDIR}/nginx.conf" "${CONFIGDIR}"/sites-enabled/*.conf "${CONFIGDIR}"/snippets/*.conf
+[ -n "$("${FIND:-find}" "${CONFIGDIR}/conf.d" -maxdepth 1 -name '*.conf' 2>/dev/null || true)" ] && "${CHMOD:-chmod}" 644 "${CONFIGDIR}"/conf.d/*.conf
 
+"${SYSTEMCTL:-systemctl}" unmask nginx.service >/dev/null 2>&1 || true
 driver_register_services
 "${SYSTEMCTL:-systemctl}" daemon-reload
 "${RUN_SERVICE_COMMAND}" nginx enable || die "Failed to enable nginx service."
@@ -160,3 +196,4 @@ fi
 
 "${RUN_SERVICE_COMMAND}" nginx is-active >/dev/null 2>&1 || die "nginx service is not active."
 "${PRINTF:-printf}" "Nginx (%s / app: %s) ready on %s\n" "${DRIVER}" "${NGINX_APP}" "${LISTEN_DIRECTIVE}"
+
