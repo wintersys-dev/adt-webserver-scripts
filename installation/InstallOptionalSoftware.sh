@@ -55,7 +55,7 @@ then
 		${HOME}/installation/InstallApplicationLanguageLibraries.sh
 	fi
 	${HOME}/installation/InstallWebserver.sh
-elif [ "`/usr/bin/hostname | /bin/grep "^rp-"`" != "" ]
+elif [ "`/usr/bin/hostname | /bin/grep "\-rp-"`" != "" ]
 then
 	${HOME}/installation/InstallReverseProxy.sh
 elif [ "`/usr/bin/hostname | /bin/grep "\-auth-"`" != "" ]
