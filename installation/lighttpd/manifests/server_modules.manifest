@@ -8,11 +8,11 @@ mod_redirect
 mod_rewrite
 mod_setenv
 mod_fastcgi
+mod_proxy
 mod_deflate
 mod_expire
 mod_accesslog
 mod_dirlisting
-mod_openssl
-mod_proxy
 mod_staticfile
+mod_openssl
 
