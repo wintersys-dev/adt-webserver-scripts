@@ -64,16 +64,17 @@ check_bin wp "InstallWPCLI.sh"
 
 # Role-Specific Web / Proxy / Authenticator Services
 case "${HOST_NAME}" in
-	rp-*)
-		has_active_webserver && mark "InstallReverseProxy.sh"
+	*-rp-*)
+		if has_active_webserver; then mark "InstallReverseProxy.sh"; fi
 		;;
 	*-auth-*)
-		has_active_webserver && mark "InstallAuthenticator.sh"
+		if has_active_webserver; then mark "InstallAuthenticator.sh"; fi
 		;;
 	*)
-		has_active_webserver && mark "InstallWebserver.sh"
+		if has_active_webserver; then mark "InstallWebserver.sh"; fi
 		;;
 esac
+
 
 exit 0
 
