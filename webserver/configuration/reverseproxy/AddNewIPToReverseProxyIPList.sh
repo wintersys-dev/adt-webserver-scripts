@@ -1,9 +1,10 @@
 #!/bin/sh
 #: Name:        AddNewIPToReverseProxyIPList.sh
-#: Purpose:     This will add a webserver UP address to  the current list of active
+#: Purpose:     Adds healthy backend webserver IPs from the config datastore into
+#:              /etc/{apache2,nginx,lighttpd}/snippets/upstream-webservers.conf and reloads the proxy.
 #: Author:      Peter Winter
-#: Date:        16/12/2026
-#: Version:     1.0
+#: Date:        31/12/2026
+#: Version:     2.0
 #:
 #: Usage:       AddNewIPToReverseProxyIPList.sh [options]
 #:              AddNewIPToReverseProxyIPList.sh [-h|--help]
@@ -21,77 +22,83 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -e
+set -eu
+
 if [ -r /home/homedir.dat ]
 then
-	HOME="$(cat /home/homedir.dat)"
+	HOME="$("${CAT:-cat}" /home/homedir.dat)"
 	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
-
+elif [ -r /home/buildhome.dat ]
+then
+	HOME="$("${CAT:-cat}" /home/buildhome.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+else
+	HOME="/root"
 fi
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 list_from_datastore_script="${HOME}/services/datastore/config/wrapper/ListFromDatastore.sh"
 reload_webserver_script="${HOME}/webserver/ReloadWebserver.sh"
 
-WEBSITE_NAME="$("${extract_config_value_script}" 'WEBSITEDISPLAYNAME')"
+APACHE_UPSTREAM="/etc/apache2/snippets/upstream-webservers.conf"
+NGINX_UPSTREAM="/etc/nginx/snippets/upstream-webservers.conf"
+LIGHTTPD_UPSTREAM="/etc/lighttpd/snippets/upstream-webservers.conf"
 
-webserver_ips="$("${list_from_datastore_script}" "config" "webserverips/*")"
+webserver_ips="$("${list_from_datastore_script}" "config" "webserverips/*" 2>/dev/null || true)"
 updated="0"
+
+is_webserver_healthy() {
+	TARGET_IP="$1"
+	BEING_BUILT="$("${list_from_datastore_script}" "config" "beingbuiltips/${TARGET_IP}" 2>/dev/null || true)"
+	[ -z "${BEING_BUILT}" ] || return 1
+
+	HTTP_CODE="$("${CURL:-curl}" -k -s -o /dev/null -w '%{http_code}' -m 3 "https://${TARGET_IP}:443/index.php" 2>/dev/null || true)"
+	case "${HTTP_CODE}" in
+		200|301|302|303) return 0 ;;
+		*)               return 1 ;;
+	esac
+}
 
 for webserver_ip in ${webserver_ips}
 do
-	if [ -f /etc/apache2/sites-available/${WEBSITE_NAME} ]
+	webserver_ip="$(basename "${webserver_ip}")"
+	[ -n "${webserver_ip}" ] || continue
+
+	# 1. Apache upstream snippet
+	if [ -f "${APACHE_UPSTREAM}" ] && ! "${GREP:-grep}" -Fq "${webserver_ip}" "${APACHE_UPSTREAM}"
 	then
-		if [ "$(${GREP} ${webserver_ip} /etc/apache2/sites-available/${WEBSITE_NAME})" = "" ]
+		if is_webserver_healthy "${webserver_ip}"
 		then
-			if [ "$("${list_from_datastore_script}" "config" "beingbuiltips/${webserver_ip}")" = "" ]
-			then
-				if [ "$(${CURL} -m 2 --insecure -I 'https://'${webserver_ip}':443/index.php' 2>&1 | "${GREP}" 'HTTP' | "${GREP}" -w '200\|301\|302\|303')" != "" ]
-				then
-					node_no="$(${GREP} "BalancerMember" /etc/apache2/sites-available/${WEBSITE_NAME} | ${WC} -l)"
-					node_no="$((node_no + 1))"
-					"${SED}" -i "/xxxxWEBSERVERIPHTTPSxxxx/a         BalancerMember https://${webserver_ip}:443 route=node${node_no}" /etc/apache2/sites-available/${WEBSITE_NAME}
-					updated="1"
-				fi
-			fi
+			node_no="$("${GREP:-grep}" -c "BalancerMember" "${APACHE_UPSTREAM}" 2>/dev/null || true)"
+			node_no=$((node_no + 1))
+			"${PRINTF:-printf}" '    BalancerMember "https://%s:443" route=%s\n' "${webserver_ip}" "${node_no}" >> "${APACHE_UPSTREAM}"
+			updated="1"
 		fi
 	fi
 
-	if [ -f /etc/nginx/sites-available/${WEBSITE_NAME} ]
+	# 2. Nginx upstream snippet
+	if [ -f "${NGINX_UPSTREAM}" ] && ! "${GREP:-grep}" -Fq "${webserver_ip}" "${NGINX_UPSTREAM}"
 	then
-		if [ "$(${GREP} ${webserver_ip} /etc/nginx/sites-available/${WEBSITE_NAME})" = "" ]
+		if is_webserver_healthy "${webserver_ip}"
 		then
-			if [ "$("${list_from_datastore_script}" "config" "beingbuiltips/${webserver_ip}")" = "" ]
-			then
-				if [ "$(${CURL} -m 2 --insecure -I 'https://'${webserver_ip}':443/index.php' 2>&1 | "${GREP}" 'HTTP' | "${GREP}" -w '200\|301\|302\|303')" != "" ]
-				then
-					"${SED}" -i "/xxxxWEBSERVERIPHTTPSxxxx/a         server ${webserver_ip}:443;" /etc/nginx/sites-available/${WEBSITE_NAME}
-					updated="1"
-				fi
-			fi
+			"${SED:-sed}" -i '/server 127\.0\.0\.1:443 down;/d' "${NGINX_UPSTREAM}"
+			"${PRINTF:-printf}" '    server %s:443 max_fails=3 fail_timeout=30s;\n' "${webserver_ip}" >> "${NGINX_UPSTREAM}"
+			updated="1"
 		fi
 	fi
 
-	if [ -f /etc/lighttpd/lighttpd.conf ]
+	# 3. Lighttpd upstream snippet
+	if [ -f "${LIGHTTPD_UPSTREAM}" ] && ! "${GREP:-grep}" -Fq "${webserver_ip}" "${LIGHTTPD_UPSTREAM}"
 	then
-		if [ "$(${GREP} ${webserver_ip} /etc/lighttpd/lighttpd.conf)" = "" ]
+		if is_webserver_healthy "${webserver_ip}"
 		then
-			if [ "$("${list_from_datastore_script}" "config" "beingbuiltips/${webserver_ip}")" = "" ]
-			then
-				if [ "$(${CURL} -m 2 --insecure -I 'https://'${webserver_ip}':443/index.php' 2>&1 | "${GREP}" 'HTTP' | "${GREP}" -w '200\|301\|302\|303')" != "" ]
-				then
-					"${SED}" -i '/xxxxWEBSERVERIPHTTPSxxxx/a          ( "host" => "'${webserver_ip}'", "port" => 80 )' /etc/lighttpd/lighttpd.conf
-					"${SED}" -i "s/80 )$/80 ),/g" /etc/lighttpd/lighttpd.conf
-					"${SED}" -zEi '$ s/(.*),/\1/' /etc/lighttpd/lighttpd.conf
-					updated="1"
-				fi
-			fi
+			"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443 ),\n' "${webserver_ip}" >> "${LIGHTTPD_UPSTREAM}"
+			updated="1"
 		fi
 	fi
 done
@@ -100,3 +107,4 @@ if [ "${updated}" = "1" ]
 then
 	"${reload_webserver_script}"
 fi
+
