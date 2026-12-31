@@ -154,6 +154,7 @@ render_template() {
 		"${SRC_TPL}" > "${DEST_CONF}"
 }
 
+
 "${GETENT}" group "${APACHE_USER}" >/dev/null 2>&1 || "${GROUPADD}" --system "${APACHE_USER}"
 "${ID:-id}" "${APACHE_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${APACHE_USER}" --home-dir /nonexistent --shell /usr/sbin/nologin "${APACHE_USER}"
 "${MKDIR:-mkdir}" -p "${WEBROOT}" "${LOGDIR}" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/snippets" /run/apache2
@@ -175,6 +176,22 @@ log "Configuring Apache vhost and modules (app: ${APACHE_APP}, domain: ${PRIMARY
 render_template "${TEMPLATE_DIR}/apache2.conf.tpl" "${CONFIGDIR}/apache2.conf"
 "${CP:-cp}" "${TEMPLATE_DIR}/ssl-hardened.conf" "${CONFIGDIR}/snippets/ssl-hardened.conf"
 render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
+
+if [ "${APACHE_APP}" = "reverseproxy" ]; then
+	: > "${CONFIGDIR}/snippets/upstream-webservers.conf"
+	: > "${CONFIGDIR}/snippets/proxy-access.conf"
+	: > "${CONFIGDIR}/snippets/asset-redirects.conf"
+
+	ROUTE_IDX=1
+	if [ -d "${HOME}/runtime/webserverips" ]; then
+		for IP_FILE in "${HOME}/runtime/webserverips"/*; do
+			[ -f "${IP_FILE}" ] || continue
+			WS_IP="$(basename "${IP_FILE}")"
+			"${PRINTF:-printf}" '    BalancerMember "https://%s:443" route=%s\n' "${WS_IP}" "${ROUTE_IDX}" >> "${CONFIGDIR}/snippets/upstream-webservers.conf"
+			ROUTE_IDX=$((ROUTE_IDX + 1))
+		done
+	fi
+fi
 
 if [ "${DRIVER}" = "source" ]; then
 	{
