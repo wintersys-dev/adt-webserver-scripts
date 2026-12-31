@@ -81,7 +81,7 @@ fi
 
 host_name="$(${HOSTNAME})"
 case "${host_name}" in
-	rp-*)
+	*-rp-*)
 		exit 0
 		;;
 esac
