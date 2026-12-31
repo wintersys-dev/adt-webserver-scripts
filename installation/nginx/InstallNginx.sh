@@ -51,6 +51,8 @@ cleanup() { [ -n "${TMP:-}" ] && [ -d "${TMP}" ] && "${RM:-rm}" -rf "${TMP}"; }
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--driver)     DRIVER="$2"; shift 2 ;;
+		--flavor)     NGINX_FLAVOR="$2"; shift 2 ;;
+		--branch)     NGINX_BRANCH="$2"; shift 2 ;;
 		--version)    NGINX_VERSION="$2"; shift 2 ;;
 		--user)       NGINX_USER="$2"; shift 2 ;;
 		--app)        NGINX_APP="$2"; shift 2 ;;
