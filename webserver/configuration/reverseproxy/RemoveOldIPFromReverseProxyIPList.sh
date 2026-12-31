@@ -1,9 +1,10 @@
 #!/bin/sh
 #: Name:        RemoveOldIPFromReverseProxyIPList.sh
-#: Purpose:     This will remove a webserver IP address from the current list of active
+#: Purpose:     Removes terminated backend webserver IPs from
+#:              /etc/{apache2,nginx,lighttpd}/snippets/upstream-webservers.conf and reloads the proxy.
 #: Author:      Peter Winter
-#: Date:        16/12/2026
-#: Version:     1.0
+#: Date:        31/12/2026
+#: Version:     2.0
 #:
 #: Usage:       RemoveOldIPFromReverseProxyIPList.sh [options]
 #:              RemoveOldIPFromReverseProxyIPList.sh [-h|--help]
@@ -21,67 +22,99 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -e
+set -eu
+
 if [ -r /home/homedir.dat ]
 then
-	HOME="$(cat /home/homedir.dat)"
+	HOME="$("${CAT:-cat}" /home/homedir.dat)"
 	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
-
+elif [ -r /home/buildhome.dat ]
+then
+	HOME="$("${CAT:-cat}" /home/buildhome.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+else
+	HOME="/root"
 fi
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 list_from_datastore_script="${HOME}/services/datastore/config/wrapper/ListFromDatastore.sh"
 reload_webserver_script="${HOME}/webserver/ReloadWebserver.sh"
 
-WEBSITE_NAME="$("${extract_config_value_script}" 'WEBSITEDISPLAYNAME')"
+APACHE_UPSTREAM="/etc/apache2/snippets/upstream-webservers.conf"
+NGINX_UPSTREAM="/etc/nginx/snippets/upstream-webservers.conf"
+LIGHTTPD_UPSTREAM="/etc/lighttpd/snippets/upstream-webservers.conf"
 
-if [ -f /etc/apache2/sites-available/${WEBSITE_NAME} ]
+raw_webserver_ips="$("${list_from_datastore_script}" "config" "webserverips/*" 2>/dev/null || true)"
+valid_ips=""
+for entry in ${raw_webserver_ips}
+do
+	ip_base="$(basename "${entry}")"
+	[ -n "${ip_base}" ] && valid_ips="${valid_ips}${ip_base}
+"
+done
+
+is_ip_active() {
+	CHECK_IP="$1"
+	[ -n "${valid_ips}" ] || return 1
+	"${PRINTF:-printf}" '%s' "${valid_ips}" | "${GREP:-grep}" -Fxq "${CHECK_IP}"
+}
+
+updated="0"
+
+# 1. Apache upstream snippet
+if [ -f "${APACHE_UPSTREAM}" ]
 then
-	active_webserver_ips="$(${GREP} BalancerMember /etc/apache2/sites-available/${WEBSITE_NAME} | ${AWK} -F'/' '{print $NF}' | "${AWK}" -F':' '{print $1}')"
-	webserver_ips="$("${list_from_datastore_script}" "config" "webserverips/*")"
-
-	for ip in ${active_webserver_ips}
+	active_apache_ips="$("${GREP:-grep}" 'BalancerMember' "${APACHE_UPSTREAM}" 2>/dev/null | "${AWK:-awk}" -F'/' '{print $NF}' | "${AWK:-awk}" -F':' '{print $1}' || true)"
+	for ip in ${active_apache_ips}
 	do
-		if [ "$(${ECHO} ${webserver_ips} | ${GREP} ${ip})" = "" ]
+		if ! is_ip_active "${ip}"
 		then
-			"${SED}" -i "/${ip}/d" /etc/apache2/sites-available/${WEBSITE_NAME}
-			"${reload_webserver_script}"
+			"${SED:-sed}" -i "\|https://${ip}:443|d" "${APACHE_UPSTREAM}"
+			updated="1"
 		fi
 	done
 fi
 
-if [ -f /etc/nginx/sites-available/${WEBSITE_NAME} ]
+# 2. Nginx upstream snippet
+if [ -f "${NGINX_UPSTREAM}" ]
 then
-	active_webserver_ips="$(${GREP} "server.*443;$" /etc/nginx/sites-available/${WEBSITE_NAME} | ${AWK} '{print $NF}' | "${AWK}" -F':' '{print $1}')"
-	webserver_ips="$("${list_from_datastore_script}" "config" "webserverips/*")"
-
-	for ip in ${active_webserver_ips}
+	active_nginx_ips="$("${GREP:-grep}" -E '^[[:space:]]*server[[:space:]]+' "${NGINX_UPSTREAM}" 2>/dev/null | "${GREP:-grep}" -v '127\.0\.0\.1:443 down' | "${AWK:-awk}" '{print $2}' | "${AWK:-awk}" -F':' '{print $1}' || true)"
+	for ip in ${active_nginx_ips}
 	do
-		if [ "$(${ECHO} ${webserver_ips} | ${GREP} ${ip})" = "" ]
+		if ! is_ip_active "${ip}"
 		then
-			"${SED}" -i "/${ip}/d" /etc/nginx/sites-available/${WEBSITE_NAME}
-			"${reload_webserver_script}"
+			"${SED:-sed}" -i "\|server ${ip}:443|d" "${NGINX_UPSTREAM}"
+			updated="1"
+		fi
+	done
+
+	if [ ! -s "${NGINX_UPSTREAM}" ]
+	then
+		"${PRINTF:-printf}" '    server 127.0.0.1:443 down;\n' > "${NGINX_UPSTREAM}"
+	fi
+fi
+
+# 3. Lighttpd upstream snippet
+if [ -f "${LIGHTTPD_UPSTREAM}" ]
+then
+	active_lighttpd_ips="$("${GREP:-grep}" '"host"' "${LIGHTTPD_UPSTREAM}" 2>/dev/null | "${AWK:-awk}" -F'"' '{print $4}' || true)"
+	for ip in ${active_lighttpd_ips}
+	do
+		if ! is_ip_active "${ip}"
+		then
+			"${SED:-sed}" -i "\|\"${ip}\"|d" "${LIGHTTPD_UPSTREAM}"
+			updated="1"
 		fi
 	done
 fi
 
-if [ -f /etc/lighttpd/lighttpd.conf ]
+if [ "${updated}" = "1" ]
 then
-	active_webserver_ips="$(${GREP} '.*host.*port.*' /etc/lighttpd/lighttpd.conf | "${AWK}" -F'\"' '{print $4}')"
-	webserver_ips="$("${list_from_datastore_script}" "config" "webserverips/*")"
-
-	for ip in ${active_webserver_ips}
-	do
-		if [ "$(${ECHO} ${webserver_ips} | ${GREP} ${ip})" = "" ]
-		then
-			"${SED}" -i "/${ip}/d" /etc/lighttpd/lighttpd.conf
-			"${reload_webserver_script}"
-		fi
-	done
+	"${reload_webserver_script}"
 fi
+
