@@ -119,6 +119,8 @@ then
 		--server-name "${SERVER_NAMES}" \
 		--ssl-cert "${CERT_FILE}" \
 		--ssl-key "${KEY_FILE}"
+else
+	die "Missing or non-executable webserver configurator: ${CONFIG_BIN}"
 fi
 
 # Remove placeholder index.html unless the deployed application requires it
