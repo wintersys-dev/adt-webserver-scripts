@@ -106,6 +106,7 @@ if [ "${NGINX_APP}" != "static" ]; then
 		*)      die "Invalid PHP FastCGI target: ${PHP_SOCKET}" ;;
 	esac
 fi
+
 resolve_auto_sizing() {
 	TOTAL_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo 2>/dev/null || true)"
 	[ -n "${TOTAL_MB}" ] && [ "${TOTAL_MB}" -gt 0 ] || TOTAL_MB=1024
@@ -120,13 +121,12 @@ resolve_auto_sizing() {
 	OPEN_FILE_CACHE_MAX=$((WORKER_CONNECTIONS * 2))
 
 	if [ "${TOTAL_MB}" -ge 4096 ]; then
-		FASTCGI_BUFFERS="16 16k"
-	elif [ "${TOTAL_MB}" -ge 2048 ]; then
-		FASTCGI_BUFFERS="8 16k"
+		FASTCGI_BUFFERS="32 16k"
 	else
-		FASTCGI_BUFFERS="8 8k"
+		FASTCGI_BUFFERS="16 16k"
 	fi
 }
+
 
 render_template() {
 	SRC_TPL="$1"; DEST_CONF="$2"
