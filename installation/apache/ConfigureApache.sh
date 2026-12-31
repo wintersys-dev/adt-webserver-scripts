@@ -178,6 +178,11 @@ render_template "${TEMPLATE_DIR}/apache2.conf.tpl" "${CONFIGDIR}/apache2.conf"
 render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
 
 if [ "${APACHE_APP}" = "reverseproxy" ]; then
+
+	if [ "${DRIVER}" != "source" ] && command -v a2enmod >/dev/null 2>&1; then
+		a2enmod -q proxy proxy_http proxy_balancer lbmethod_byrequests headers >/dev/null 2>&1 || true
+	fi
+	
 	: > "${CONFIGDIR}/snippets/upstream-webservers.conf"
 	: > "${CONFIGDIR}/snippets/proxy-access.conf"
 	: > "${CONFIGDIR}/snippets/asset-redirects.conf"
