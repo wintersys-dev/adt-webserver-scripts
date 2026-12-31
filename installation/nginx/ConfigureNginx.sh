@@ -163,9 +163,11 @@ resolve_auto_sizing
 [ "${BIND_ADDRESS}" = "0.0.0.0" ] && SSL_UDP_LISTEN="443 quic reuseport" || SSL_UDP_LISTEN="${BIND_ADDRESS}:443 quic reuseport"
 
 log "Configuring Nginx vhost and modules (app: ${NGINX_APP}, server_name: ${SERVER_NAME})"
+[ -r "${TEMPLATE_DIR}/nginx.conf.tpl" ] && render_template "${TEMPLATE_DIR}/nginx.conf.tpl" "${CONFIGDIR}/nginx.conf"
 [ -r "${TEMPLATE_DIR}/ssl-hardened.conf" ] && "${CP:-cp}" "${TEMPLATE_DIR}/ssl-hardened.conf" "${CONFIGDIR}/snippets/ssl-hardened.conf"
 [ -r "${TEMPLATE_DIR}/ssl-quic-hardened.conf" ] && "${CP:-cp}" "${TEMPLATE_DIR}/ssl-quic-hardened.conf" "${CONFIGDIR}/snippets/ssl-quic-hardened.conf"
 render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
+
 
 "${RM:-rm}" -f "${CONFIGDIR}"/conf.d/*.conf "${CONFIGDIR}"/sites-enabled/*.conf
 
@@ -212,8 +214,8 @@ fi
 "${CHOWN:-chown}" -R "${NGINX_USER}:${NGINX_USER}" "${WEBROOT}" "${LOGDIR}" /run/nginx
 "${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
 "${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets"
-"${CHMOD:-chmod}" 644 "${CONFIGDIR}/nginx.conf" "${CONFIGDIR}"/sites-enabled/*.conf "${CONFIGDIR}"/snippets/*.conf
-[ -n "$("${FIND:-find}" "${CONFIGDIR}/conf.d" -maxdepth 1 -name '*.conf' 2>/dev/null || true)" ] && "${CHMOD:-chmod}" 644 "${CONFIGDIR}"/conf.d/*.conf
+"${CHMOD:-chmod}" 644 "${CONFIGDIR}/nginx.conf"
+"${FIND:-find}" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets" -maxdepth 1 -name '*.conf' -exec "${CHMOD:-chmod}" 644 {} +
 
 "${SYSTEMCTL:-systemctl}" unmask nginx.service >/dev/null 2>&1 || true
 driver_configure_backend
@@ -229,4 +231,5 @@ fi
 
 "${RUN_SERVICE_COMMAND}" nginx is-active >/dev/null 2>&1 || die "nginx service is not active."
 "${PRINTF:-printf}" "Nginx (%s / app: %s) ready on %s\n" "${DRIVER}" "${NGINX_APP}" "${LISTEN_DIRECTIVE}"
+
 
