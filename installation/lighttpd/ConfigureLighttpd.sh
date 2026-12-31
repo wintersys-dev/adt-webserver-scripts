@@ -194,7 +194,7 @@ if [ "${LIGHTTPD_APP}" = "reverseproxy" ]; then
 	fi
 fi
 
-render_template "${APP_TEMPLATE}" "${CONFIGDIR}/conf-enabled/50-app-routes.conf"
+render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
 
 if [ -n "${SSL_CERT}" ] && [ -r "${TEMPLATE_DIR}/vhost-https.conf.tpl" ]; then
 	render_template "${TEMPLATE_DIR}/vhost-https.conf.tpl" "${CONFIGDIR}/conf-enabled/10-ssl.conf"
