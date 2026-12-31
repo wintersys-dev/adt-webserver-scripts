@@ -163,11 +163,14 @@ resolve_auto_sizing
 [ "${BIND_ADDRESS}" = "0.0.0.0" ] && SSL_UDP_LISTEN="443 quic reuseport" || SSL_UDP_LISTEN="${BIND_ADDRESS}:443 quic reuseport"
 
 log "Configuring Nginx vhost and modules (app: ${NGINX_APP}, server_name: ${SERVER_NAME})"
-[ -r "${TEMPLATE_DIR}/nginx.conf.tpl" ] && render_template "${TEMPLATE_DIR}/nginx.conf.tpl" "${CONFIGDIR}/nginx.conf"
 [ -r "${TEMPLATE_DIR}/ssl-hardened.conf" ] && "${CP:-cp}" "${TEMPLATE_DIR}/ssl-hardened.conf" "${CONFIGDIR}/snippets/ssl-hardened.conf"
+[ -r "${TEMPLATE_DIR}/ssl-quic-hardened.conf" ] && "${CP:-cp}" "${TEMPLATE_DIR}/ssl-quic-hardened.conf" "${CONFIGDIR}/snippets/ssl-quic-hardened.conf"
 render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
 
 "${RM:-rm}" -f "${CONFIGDIR}"/conf.d/*.conf "${CONFIGDIR}"/sites-enabled/*.conf
+
+[ -r "${TEMPLATE_DIR}/ssl-hardened.conf" ] && "${CP:-cp}" "${TEMPLATE_DIR}/ssl-hardened.conf" "${CONFIGDIR}/snippets/ssl-hardened.conf"
+[ -r "${TEMPLATE_DIR}/ssl-quic-hardened.conf" ] && "${CP:-cp}" "${TEMPLATE_DIR}/ssl-quic-hardened.conf" "${CONFIGDIR}/snippets/ssl-quic-hardened.conf"
 
 if [ "${NGINX_APP}" = "reverseproxy" ]; then
 	: > "${CONFIGDIR}/snippets/upstream-webservers.conf"
@@ -196,10 +199,11 @@ EOF
 fi
 
 if [ -n "${SSL_CERT}" ] && [ -r "${TEMPLATE_DIR}/vhost-https.conf.tpl" ]; then
-	render_template "${TEMPLATE_DIR}/vhost-https.conf.tpl" "${CONFIGDIR}/sites-enabled/default.conf"
+	render_template "${TEMPLATE_DIR}/vhost-https.conf.tpl" "${CONFIGDIR}/conf.d/default.conf"
 elif [ -r "${TEMPLATE_DIR}/vhost-http.conf.tpl" ]; then
-	render_template "${TEMPLATE_DIR}/vhost-http.conf.tpl" "${CONFIGDIR}/sites-enabled/default.conf"
+	render_template "${TEMPLATE_DIR}/vhost-http.conf.tpl" "${CONFIGDIR}/conf.d/default.conf"
 fi
+
 
 if [ ! -f "${WEBROOT}/index.html" ] && [ ! -f "${WEBROOT}/index.php" ]; then
 	"${PRINTF:-printf}" '<h1>It works! (nginx / %s / %s)</h1>\n' "${DRIVER}" "${NGINX_APP}" > "${WEBROOT}/index.html"
