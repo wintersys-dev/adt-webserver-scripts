@@ -2,11 +2,11 @@
 #: Name:        source.sh
 #: Purpose:     Source compilation driver for Lighttpd (CMake + PGP verification)
 #: Author:      Peter Winter
-#: Date:        25/12/2026
-#: Version:     1.1
+#: Date:        31/12/2026
+#: Version:     1.2
 #: Requires:    build-essential cmake ninja-build wget xz-utils ca-certificates gnupg pkg-config libpcre2-dev zlib1g-dev libzstd-dev libbrotli-dev libssl-dev
 
-LIGHTTPD_MANIFEST_FILE="${LIGHTTPD_MANIFEST_FILE:-${DRIVER_DIR}/lighttpd_cmake.manifest}"
+LIGHTTPD_MANIFEST_FILE="${LIGHTTPD_MODULES_MANIFEST:-${LIGHTTPD_MANIFEST_FILE:-${SCRIPT_DIR}/manifests/modules.manifest}}"
 LIGHTTPD_RELEASES_DIR="/opt/lighttpd/releases"
 LIGHTTPD_CURRENT_LINK="/opt/lighttpd/current"
 
@@ -119,8 +119,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 PIDFile=/run/lighttpd/lighttpd.pid
-ExecStartPre=${LIGHTTPD_BIN} -tt -f ${CONFIG_FILE}
-ExecStart=${LIGHTTPD_BIN} -D -f ${CONFIG_FILE}
+ExecStartPre=${LIGHTTPD_BIN} -tt -f ${CONFIG_FILE:-/etc/lighttpd/lighttpd.conf}
+ExecStart=${LIGHTTPD_BIN} -D -f ${CONFIG_FILE:-/etc/lighttpd/lighttpd.conf}
 ExecReload=/bin/kill -USR1 \$MAINPID
 Restart=on-failure
 
@@ -129,5 +129,6 @@ WantedBy=multi-user.target
 EOF
 	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
 
 
