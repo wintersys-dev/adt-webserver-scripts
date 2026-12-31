@@ -3,7 +3,7 @@
 #: Purpose:     Wintersys Agile Deployment Toolkit script (InstallApplicationLanguage.sh).
 #: Author:      Peter Winter
 #: Date:        31/12/2026
-#: Version:     2.2
+#: Version:     1.0
 #:
 #: Usage:       InstallApplicationLanguage.sh [options]
 #:              InstallApplicationLanguage.sh [-h|--help]
@@ -60,38 +60,41 @@ then
                 fi
         fi
 
-        INSTALL_CMD="$("${GREP:-grep}" -v '^[[:space:]]*#' "${LANG_CONF}" | "${GREP:-grep}" -v '^[[:space:]]*$' | "${HEAD:-head}" -n 1)"
-        [ -n "${INSTALL_CMD}" ] || { "${PRINTF:-printf}" "ERROR: No active command found in %s\n" "${LANG_CONF}" >&2; exit 1; }
-
-        EXPANDED_CMD="$("${PRINTF:-printf}" '%s' "${INSTALL_CMD}" | "${SED:-sed}" "s|\${HOME}|${HOME}|g; s|\$HOME|${HOME}|g")"
-
-        PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION' 2>/dev/null || true)"
-        [ -n "${PHP_VERSION}" ] || PHP_VERSION="auto"
-
-        BASE_EXTENSIONS="xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
-        APP_MODULES=""
-        if [ -r "${HOME}/runtime/application.dat" ]
+        if ! command -v php >/dev/null 2>&1
         then
-                APP_MODULES="$("${GREP:-grep}" "^PHP_MODULES:" "${HOME}/runtime/application.dat" 2>/dev/null | "${SED:-sed}" -e 's/^PHP_MODULES://g' -e 's/:/,/g' || true)"
-        fi
+                INSTALL_CMD="$("${GREP:-grep}" -v '^[[:space:]]*#' "${LANG_CONF}" | "${GREP:-grep}" -v '^[[:space:]]*$' | "${HEAD:-head}" -n 1)"
+                [ -n "${INSTALL_CMD}" ] || { "${PRINTF:-printf}" "ERROR: No active command found in %s\n" "${LANG_CONF}" >&2; exit 1; }
 
-        ALL_EXTENSIONS="$("${PRINTF:-printf}" '%s,%s\n' "${BASE_EXTENSIONS}" "${APP_MODULES}" | "${TR:-tr}" ',' '\n' | "${GREP:-grep}" -vE '^(|apcu)$' | "${SORT:-sort}" -u | "${PASTE:-paste}" -sd',' -)"
+                EXPANDED_CMD="$("${PRINTF:-printf}" '%s' "${INSTALL_CMD}" | "${SED:-sed}" "s|\${HOME}|${HOME}|g; s|\$HOME|${HOME}|g")"
 
-        VERSION_ARG=""
-        case " ${EXPANDED_CMD} " in
-                *" --version "*) ;;
-                *) VERSION_ARG="--version ${PHP_VERSION}" ;;
-        esac
+                PHP_VERSION="$("${extract_config_value_script}" 'PHPVERSION' 2>/dev/null || true)"
+                [ -n "${PHP_VERSION}" ] || PHP_VERSION="auto"
 
-        # shellcheck disable=SC2086
-        ${EXPANDED_CMD} ${VERSION_ARG} --extensions "${ALL_EXTENSIONS}"
-
-        if [ "${PHP_VERSION}" = "auto" ] && [ -x "${store_config_value_script}" ]
-        then
-                RESOLVED_PHP_VERSION="$(/usr/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || true)"
-                if [ -n "${RESOLVED_PHP_VERSION}" ]
+                BASE_EXTENSIONS="xml,gd,intl,zip,mysql,common,pgsql,mbstring,curl,soap"
+                APP_MODULES=""
+                if [ -r "${HOME}/runtime/application.dat" ]
                 then
-                        "${store_config_value_script}" "PHPVERSION" "${RESOLVED_PHP_VERSION}" 2>/dev/null || true
+                        APP_MODULES="$("${GREP:-grep}" "^PHP_MODULES:" "${HOME}/runtime/application.dat" 2>/dev/null | "${SED:-sed}" -e 's/^PHP_MODULES://g' -e 's/:/,/g' || true)"
+                fi
+
+                ALL_EXTENSIONS="$("${PRINTF:-printf}" '%s,%s\n' "${BASE_EXTENSIONS}" "${APP_MODULES}" | "${TR:-tr}" ',' '\n' | "${GREP:-grep}" -vE '^(|apcu)$' | "${SORT:-sort}" -u | "${PASTE:-paste}" -sd',' -)"
+
+                VERSION_ARG=""
+                case " ${EXPANDED_CMD} " in
+                        *" --version "*) ;;
+                        *) VERSION_ARG="--version ${PHP_VERSION}" ;;
+                esac
+
+                # shellcheck disable=SC2086
+                ${EXPANDED_CMD} ${VERSION_ARG} --extensions "${ALL_EXTENSIONS}"
+
+                if [ "${PHP_VERSION}" = "auto" ] && [ -x "${store_config_value_script}" ]
+                then
+                        RESOLVED_PHP_VERSION="$(/usr/bin/php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || true)"
+                        if [ -n "${RESOLVED_PHP_VERSION}" ]
+                        then
+                                "${store_config_value_script}" "PHPVERSION" "${RESOLVED_PHP_VERSION}" 2>/dev/null || true
+                        fi
                 fi
         fi
 fi
