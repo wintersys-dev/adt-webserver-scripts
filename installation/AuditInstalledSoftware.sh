@@ -35,7 +35,7 @@ check_bin() {
 has_active_webserver() {
 	if [ -x /usr/sbin/apache2 ] && [ -n "$("${FIND:-find}" /etc/apache2/sites-enabled -maxdepth 1 \( -type f -o -type l \) -name '*.conf' 2>/dev/null || true)" ]; then
 		return 0
-	elif [ -x /usr/sbin/nginx ] && [ -n "$("${FIND:-find}" /etc/nginx/sites-enabled -maxdepth 1 \( -type f -o -type l \) -name '*.conf' 2>/dev/null || true)" ]; then
+	elif [ -x /usr/sbin/nginx ] && [ -n "$("${FIND:-find}" /etc/nginx/conf.d /etc/nginx/sites-enabled -maxdepth 1 \( -type f -o -type l \) -name 'default.conf' 2>/dev/null || true)" ]; then
 		return 0
 	elif [ -x /usr/sbin/lighttpd ] && [ -n "$("${FIND:-find}" /etc/lighttpd/conf-enabled -maxdepth 1 \( -type f -o -type l \) -name '*.conf' 2>/dev/null || true)" ]; then
 		return 0
