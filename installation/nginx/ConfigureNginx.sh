@@ -185,7 +185,9 @@ fi
 "${CHMOD:-chmod}" 644 "${CONFIGDIR}/nginx.conf" "${CONFIGDIR}"/sites-enabled/*.conf "${CONFIGDIR}"/snippets/*.conf
 [ -n "$("${FIND:-find}" "${CONFIGDIR}/conf.d" -maxdepth 1 -name '*.conf' 2>/dev/null || true)" ] && "${CHMOD:-chmod}" 644 "${CONFIGDIR}"/conf.d/*.conf
 
+
 "${SYSTEMCTL:-systemctl}" unmask nginx.service >/dev/null 2>&1 || true
+driver_configure_backend
 driver_register_services
 "${SYSTEMCTL:-systemctl}" daemon-reload
 "${RUN_SERVICE_COMMAND}" nginx enable || die "Failed to enable nginx service."
