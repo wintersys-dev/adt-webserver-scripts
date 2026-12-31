@@ -4,7 +4,7 @@
 #:              Safe to run on both fresh builds and golden snapshot deployments.
 #: Author:      Peter Winter
 #: Date:        31/12/2026
-#: Version:     3.2
+#: Version:     3.3
 set -eu
 umask 022
 
@@ -29,6 +29,7 @@ DRIVER="nala"
 WEBROOT="/var/www/html"
 LIGHTTPD_APP="joomla"
 PHP_SOCKET=""
+PHP_FASTCGI_TARGET=""
 LIGHTTPD_PORT=80
 BIND_ADDRESS="0.0.0.0"
 LIGHTTPD_USER="www-data"
@@ -89,11 +90,20 @@ if [ -n "${SSL_CERT}" ] || [ -n "${SSL_KEY}" ]; then
 	[ -r "${SSL_KEY}" ] || die "Unreadable SSL key: ${SSL_KEY}"
 fi
 
-if [ "${LIGHTTPD_APP}" != "static" ] && [ -z "${PHP_SOCKET}" ]; then
-	for SOCK in /run/php/php[0-9]*-fpm.sock /run/php/php-fpm.sock; do
-		[ -S "${SOCK}" ] && { PHP_SOCKET="${SOCK}"; break; }
-	done
-	[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php-fpm.sock"
+PHP_FASTCGI_TARGET=""
+if [ "${LIGHTTPD_APP}" != "static" ]; then
+	if [ -z "${PHP_SOCKET}" ]; then
+		for SOCK in /run/php/php[0-9]*-fpm.sock /run/php/php-fpm.sock; do
+			[ -S "${SOCK}" ] && { PHP_SOCKET="${SOCK}"; break; }
+		done
+		[ -n "${PHP_SOCKET}" ] || PHP_SOCKET="/run/php/php-fpm.sock"
+	fi
+	case "${PHP_SOCKET}" in
+		/*)     PHP_FASTCGI_TARGET="\"socket\" => \"${PHP_SOCKET}\"" ;;
+		*:*)    PHP_HOST="${PHP_SOCKET%:*}"; PHP_PORT="${PHP_SOCKET#*:}"; PHP_FASTCGI_TARGET="\"host\" => \"${PHP_HOST}\", \"port\" => ${PHP_PORT}" ;;
+		[0-9]*) PHP_FASTCGI_TARGET="\"host\" => \"127.0.0.1\", \"port\" => ${PHP_SOCKET}" ;;
+		*)      die "Invalid PHP FastCGI target: ${PHP_SOCKET}" ;;
+	esac
 fi
 resolve_auto_sizing() {
 	TOTAL_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo 2>/dev/null || true)"
@@ -107,12 +117,9 @@ resolve_auto_sizing() {
 
 	LIGHTTPD_MAX_FDS=$((LIGHTTPD_MAX_CONNECTIONS * 2))
 	LIGHTTPD_MAX_WORKERS="${CPU_CORES}"
-	LIGHTTPD_MAX_FDS=$((LIGHTTPD_MAX_CONNECTIONS * 2))
-	LIGHTTPD_MAX_WORKERS="${CPU_CORES}"
 	if [ "${LIGHTTPD_MAX_WORKERS}" -gt 8 ]; then
 		LIGHTTPD_MAX_WORKERS=8
 	fi
-
 }
 
 render_template() {
@@ -133,6 +140,7 @@ render_template() {
 		-e "s${SEP}__SSL_CERT__${SEP}${SSL_CERT}${SEP}g" \
 		-e "s${SEP}__SSL_KEY__${SEP}${SSL_KEY}${SEP}g" \
 		-e "s${SEP}__PHP_SOCKET__${SEP}${PHP_SOCKET}${SEP}g" \
+		-e "s${SEP}__PHP_FASTCGI_TARGET__${SEP}${PHP_FASTCGI_TARGET}${SEP}g" \
 		"${SRC_TPL}" > "${DEST_CONF}"
 }
 
@@ -225,4 +233,5 @@ fi
 
 "${RUN_SERVICE_COMMAND}" lighttpd is-active >/dev/null 2>&1 || die "lighttpd service is not active."
 "${PRINTF:-printf}" "Lighttpd (%s / app: %s) ready on %s:%s\n" "${DRIVER}" "${LIGHTTPD_APP}" "${BIND_ADDRESS}" "${LIGHTTPD_PORT}"
+
 
