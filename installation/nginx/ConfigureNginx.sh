@@ -4,7 +4,7 @@
 #:              Safe to run on both fresh builds and golden snapshot deployments.
 #: Author:      Peter Winter
 #: Date:        31/12/2026
-#: Version:     3.1
+#: Version:     3.2
 set -eu
 umask 022
 
@@ -106,20 +106,43 @@ if [ "${NGINX_APP}" != "static" ]; then
 		*)      die "Invalid PHP FastCGI target: ${PHP_SOCKET}" ;;
 	esac
 fi
+resolve_auto_sizing() {
+	TOTAL_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo 2>/dev/null || true)"
+	[ -n "${TOTAL_MB}" ] && [ "${TOTAL_MB}" -gt 0 ] || TOTAL_MB=1024
+	CPU_WORKERS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
+	[ -n "${CPU_WORKERS}" ] && [ "${CPU_WORKERS}" -gt 0 ] || CPU_WORKERS=1
 
-WORKER_PROCESSES="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
-[ -n "${WORKER_PROCESSES}" ] && [ "${WORKER_PROCESSES}" -gt 0 ] || WORKER_PROCESSES=1
+	WORKER_CONNECTIONS=$((TOTAL_MB * 2))
+	[ "${WORKER_CONNECTIONS}" -lt 1024 ] && WORKER_CONNECTIONS=1024
+	[ "${WORKER_CONNECTIONS}" -gt 16384 ] && WORKER_CONNECTIONS=16384
+
+	WORKER_RLIMIT_NOFILE=$((WORKER_CONNECTIONS * 4))
+	OPEN_FILE_CACHE_MAX=$((WORKER_CONNECTIONS * 2))
+
+	if [ "${TOTAL_MB}" -ge 4096 ]; then
+		FASTCGI_BUFFERS="16 16k"
+	elif [ "${TOTAL_MB}" -ge 2048 ]; then
+		FASTCGI_BUFFERS="8 16k"
+	else
+		FASTCGI_BUFFERS="8 8k"
+	fi
+}
 
 render_template() {
 	SRC_TPL="$1"; DEST_CONF="$2"
 	SEP="$("${PRINTF:-printf}" '\001')"
 	"${SED:-sed}" \
 		-e "s${SEP}__NGINX_USER__${SEP}${NGINX_USER}${SEP}g" \
-		-e "s${SEP}__WORKER_PROCESSES__${SEP}${WORKER_PROCESSES}${SEP}g" \
+		-e "s${SEP}__CPU_WORKERS__${SEP}${CPU_WORKERS}${SEP}g" \
+		-e "s${SEP}__WORKER_RLIMIT_NOFILE__${SEP}${WORKER_RLIMIT_NOFILE}${SEP}g" \
+		-e "s${SEP}__WORKER_CONNECTIONS__${SEP}${WORKER_CONNECTIONS}${SEP}g" \
+		-e "s${SEP}__OPEN_FILE_CACHE_MAX__${SEP}${OPEN_FILE_CACHE_MAX}${SEP}g" \
+		-e "s${SEP}__FASTCGI_BUFFERS__${SEP}${FASTCGI_BUFFERS}${SEP}g" \
 		-e "s${SEP}__LOGDIR__${SEP}${LOGDIR}${SEP}g" \
 		-e "s${SEP}__CONFIGDIR__${SEP}${CONFIGDIR}${SEP}g" \
 		-e "s${SEP}__LISTEN_DIRECTIVE__${SEP}${LISTEN_DIRECTIVE}${SEP}g" \
-		-e "s${SEP}__SSL_LISTEN_DIRECTIVE__${SEP}${SSL_LISTEN_DIRECTIVE}${SEP}g" \
+		-e "s${SEP}__SSL_TCP_LISTEN__${SEP}${SSL_TCP_LISTEN}${SEP}g" \
+		-e "s${SEP}__SSL_UDP_LISTEN__${SEP}${SSL_UDP_LISTEN}${SEP}g" \
 		-e "s${SEP}__SERVER_NAME__${SEP}${SERVER_NAME}${SEP}g" \
 		-e "s${SEP}__WEBROOT__${SEP}${WEBROOT}${SEP}g" \
 		-e "s${SEP}__SSL_CERT__${SEP}${SSL_CERT}${SEP}g" \
@@ -133,8 +156,10 @@ render_template() {
 "${ID:-id}" "${NGINX_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${NGINX_USER}" --home-dir /nonexistent --shell /usr/sbin/nologin "${NGINX_USER}"
 "${MKDIR:-mkdir}" -p "${WEBROOT}" "${LOGDIR}" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets" /run/nginx
 
+resolve_auto_sizing
 [ "${BIND_ADDRESS}" = "0.0.0.0" ] && LISTEN_DIRECTIVE="${NGINX_PORT}" || LISTEN_DIRECTIVE="${BIND_ADDRESS}:${NGINX_PORT}"
-[ "${BIND_ADDRESS}" = "0.0.0.0" ] && SSL_LISTEN_DIRECTIVE="443" || SSL_LISTEN_DIRECTIVE="${BIND_ADDRESS}:443"
+[ "${BIND_ADDRESS}" = "0.0.0.0" ] && SSL_TCP_LISTEN="443" || SSL_TCP_LISTEN="${BIND_ADDRESS}:443"
+[ "${BIND_ADDRESS}" = "0.0.0.0" ] && SSL_UDP_LISTEN="443" || SSL_UDP_LISTEN="${BIND_ADDRESS}:443"
 
 log "Configuring Nginx vhost and modules (app: ${NGINX_APP}, server_name: ${SERVER_NAME})"
 [ -r "${TEMPLATE_DIR}/nginx.conf.tpl" ] && render_template "${TEMPLATE_DIR}/nginx.conf.tpl" "${CONFIGDIR}/nginx.conf"
@@ -184,7 +209,6 @@ fi
 "${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/sites-enabled" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/snippets"
 "${CHMOD:-chmod}" 644 "${CONFIGDIR}/nginx.conf" "${CONFIGDIR}"/sites-enabled/*.conf "${CONFIGDIR}"/snippets/*.conf
 [ -n "$("${FIND:-find}" "${CONFIGDIR}/conf.d" -maxdepth 1 -name '*.conf' 2>/dev/null || true)" ] && "${CHMOD:-chmod}" 644 "${CONFIGDIR}"/conf.d/*.conf
-
 
 "${SYSTEMCTL:-systemctl}" unmask nginx.service >/dev/null 2>&1 || true
 driver_configure_backend
