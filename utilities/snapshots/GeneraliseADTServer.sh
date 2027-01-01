@@ -99,6 +99,9 @@ if [ -d /etc/ssl/private ]; then
 	"${FIND:-find}" /etc/ssl/private -mindepth 1 ! -name 'ssl-cert-snakeoil.key' -exec "${RM:-rm}" -rf {} + 2>/dev/null || true
 fi
 
+"${RM:-rm}" -f /etc/stunnel/lighttpd-upstreams.conf 
+systemctl disable --now stunnel@lighttpd-upstreams
+
 log "3. Locking root password & enforcing key-only SSH authentication"
 "${USERMOD}" -p '!' root >/dev/null 2>&1 || true
 if [ -d /etc/ssh/sshd_config.d ]; then
