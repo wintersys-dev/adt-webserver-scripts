@@ -102,37 +102,56 @@ fi
 # 3. Lighttpd upstream snippet
 if [ -f "${LIGHTTPD_UPSTREAM}" ]
 then
-	active_lighttpd_ips="$("${GREP:-grep}" '"host"' "${LIGHTTPD_UPSTREAM}" 2>/dev/null | "${AWK:-awk}" -F'"' '{print $4}' | "${GREP:-grep}" -vx '127\.0\.0\.1' || true)"
-	lighttpd_changed="0"
-	kept_lighttpd_ips=""
-	for ip in ${active_lighttpd_ips}
+	active_local_ips="$("${GREP:-grep}" '"host"' "${LIGHTTPD_UPSTREAM}" | "${AWK:-awk}" -F'"' '{print $4}' | "${GREP:-grep}" -vx '127\.0\.0\.1' || true)"
+	for local_ip in ${active_local_ips}
 	do
-		if is_ip_active "${ip}"
+		real_ip="10.${local_ip#*.}"
+		if ! is_ip_active "${real_ip}" # (or ! should_keep_ip "${real_ip}" in EnsureReverseProxyWebserverIPs.sh)
 		then
-			kept_lighttpd_ips="${kept_lighttpd_ips}${ip} "
-		else
-			lighttpd_changed="1"
+			"${SED:-sed}" -i "\|\"${local_ip}\"|d" "${LIGHTTPD_UPSTREAM}"
+			"${SED:-sed}" -i "/^\[ws-${real_ip}\]/,/^connect =/d" /etc/stunnel/lighttpd-upstreams.conf
+			"${HOME}/utilities/processing/RunServiceCommand.sh" stunnel4 restart >/dev/null 2>&1 || true
 			updated="1"
 		fi
 	done
-
-	if [ "${lighttpd_changed}" = "1" ]
-	then
-		{
-			"${PRINTF:-printf}" 'proxy.server = ( "" => (\n'
-			if [ -n "${kept_lighttpd_ips}" ]
-			then
-				for ip in ${kept_lighttpd_ips}
-				do
-					"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n' "${ip}"
-				done
-			else
-				"${PRINTF:-printf}" '        ( "host" => "127.0.0.1", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n'
-			fi
-			"${PRINTF:-printf}" ') )\n'
-		} > "${LIGHTTPD_UPSTREAM}"
-	fi
+	"${GREP:-grep}" -q '"host"' "${LIGHTTPD_UPSTREAM}" || "${PRINTF:-printf}" 'proxy.server = ( "" => (\n        ( "host" => "127.0.0.1", "port" => 65535 ),\n) )\n' > "${LIGHTTPD_UPSTREAM}"
 fi
+
+
+## 3. Lighttpd upstream snippet
+#if [ -f "${LIGHTTPD_UPSTREAM}" ]
+#then
+#	active_lighttpd_ips="$("${GREP:-grep}" '"host"' "${LIGHTTPD_UPSTREAM}" 2>/dev/null | "${AWK:-awk}" -F'"' '{print $4}' | "${GREP:-grep}" -vx '127\.0\.0\.1' || true)"
+#	lighttpd_changed="0"
+#	kept_lighttpd_ips=""
+#	for ip in ${active_lighttpd_ips}
+#	do
+#		if is_ip_active "${ip}"
+#		then
+#			kept_lighttpd_ips="${kept_lighttpd_ips}${ip} "
+#		else
+#			lighttpd_changed="1"
+#			updated="1"
+#		fi
+#	done
+#
+#	if [ "${lighttpd_changed}" = "1" ]
+#	then
+#		{
+#			"${PRINTF:-printf}" 'proxy.server = ( "" => (\n'
+#			if [ -n "${kept_lighttpd_ips}" ]
+#			then
+#				for ip in ${kept_lighttpd_ips}
+#				do
+#					"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n' "${ip}"
+#				done
+#			else
+#				"${PRINTF:-printf}" '        ( "host" => "127.0.0.1", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n'
+#			fi
+#			"${PRINTF:-printf}" ') )\n'
+#		} > "${LIGHTTPD_UPSTREAM}"
+#	fi
+#fi
 
 if [ "${updated}" = "1" ]
 then
