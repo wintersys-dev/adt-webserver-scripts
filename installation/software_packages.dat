@@ -19,4 +19,5 @@ libfuse3-dev
 s3fs
 shellcheck
 socat 
+stunnel4
 w3m 
