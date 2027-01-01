@@ -188,30 +188,44 @@ log "Configuring Lighttpd vhost and modules (app: ${LIGHTTPD_APP}, server_name: 
 
 "${RM:-rm}" -f "${CONFIGDIR}"/conf-enabled/*.conf
 
+
 if [ "${LIGHTTPD_APP}" = "reverseproxy" ]; then
 	: > "${CONFIGDIR}/snippets/proxy-access.conf"
 	: > "${CONFIGDIR}/snippets/asset-redirects.conf"
+	"${MKDIR:-mkdir}" -p /etc/stunnel /run/stunnel4
 
-	{
-		"${PRINTF:-printf}" 'proxy.server = ( "" => (\n'
-		HAS_UPSTREAM=0
-		if [ -d "${HOME}/runtime/webserverips" ]; then
-			for IP_FILE in "${HOME}/runtime/webserverips"/*; do
-				[ -f "${IP_FILE}" ] || continue
-				WS_IP="$(basename "${IP_FILE}")"
-				case "${WS_IP}" in
-					""|127.0.0.1) continue ;;
-				esac
-				"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n' "${WS_IP}"
-				HAS_UPSTREAM=1
-			done
-		fi
-		if [ "${HAS_UPSTREAM}" -eq 0 ]; then
-			"${PRINTF:-printf}" '        ( "host" => "127.0.0.1", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n'
-		fi
-		"${PRINTF:-printf}" ') )\n'
-	} > "${CONFIGDIR}/snippets/upstream-webservers.conf"
+	"${PRINTF:-printf}" 'pid = /run/stunnel4/lighttpd-upstreams.pid\n\n[placeholder]\nclient = yes\naccept = 127.0.0.1:65534\nconnect = 127.0.0.1:65535\n' > /etc/stunnel/lighttpd-upstreams.conf
+	"${PRINTF:-printf}" 'proxy.server = ( "" => (\n        ( "host" => "127.0.0.1", "port" => 65535 ),\n) )\n' > "${CONFIGDIR}/snippets/upstream-webservers.conf"
+
+	"${RUN_SERVICE_COMMAND}" stunnel4 enable >/dev/null 2>&1 || true
+	"${RUN_SERVICE_COMMAND}" stunnel4 restart >/dev/null 2>&1 || true
 fi
+
+
+#if [ "${LIGHTTPD_APP}" = "reverseproxy" ]; then
+#	: > "${CONFIGDIR}/snippets/proxy-access.conf"
+#	: > "${CONFIGDIR}/snippets/asset-redirects.conf"
+#
+#	{
+#		"${PRINTF:-printf}" 'proxy.server = ( "" => (\n'#
+#		HAS_UPSTREAM=0
+#		if [ -d "${HOME}/runtime/webserverips" ]; then
+#			for IP_FILE in "${HOME}/runtime/webserverips"/*; do
+#				[ -f "${IP_FILE}" ] || continue
+#				WS_IP="$(basename "${IP_FILE}")"
+#				case "${WS_IP}" in
+#					""|127.0.0.1) continue ;;
+#				esac
+#				"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n' "${WS_IP}"
+#				HAS_UPSTREAM=1
+#			done
+#		fi
+#		if [ "${HAS_UPSTREAM}" -eq 0 ]; then
+#			"${PRINTF:-printf}" '        ( "host" => "127.0.0.1", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n'
+#		fi
+#		"${PRINTF:-printf}" ') )\n'
+#	} > "${CONFIGDIR}/snippets/upstream-webservers.conf"
+#fi
 
 render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
 
