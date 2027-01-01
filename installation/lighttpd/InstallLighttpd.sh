@@ -38,7 +38,7 @@ BUILD_ONLY=0
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
 MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
-LIGHTTPD_MODULES_MANIFEST="${LIGHTTPD_MODULES_MANIFEST:-${MANIFEST_DIR}/modules.manifest}"
+LIGHTTPD_MODULES_MANIFEST="${LIGHTTPD_MODULES_MANIFEST:-${MANIFEST_DIR}/cmake-build.manifest}"
 TMP="/var/tmp/lighttpd-install-$$"
 LIGHTTPD_BIN="/usr/sbin/lighttpd"
 
