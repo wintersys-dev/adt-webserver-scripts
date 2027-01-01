@@ -3,8 +3,8 @@
 #: Purpose:     Renders Lighttpd vhost, SSL, PHP-FPM & reverse proxy routing, then activates lighttpd.
 #:              Safe to run on both fresh builds and golden snapshot deployments.
 #: Author:      Peter Winter
-#: Date:        31/12/2026
-#: Version:     3.3
+#: Date:        01/01/2027
+#: Version:     3.4
 set -eu
 umask 022
 
@@ -105,6 +105,7 @@ if [ "${LIGHTTPD_APP}" != "static" ]; then
 		*)      die "Invalid PHP FastCGI target: ${PHP_SOCKET}" ;;
 	esac
 fi
+
 resolve_auto_sizing() {
 	TOTAL_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo 2>/dev/null || true)"
 	[ -n "${TOTAL_MB}" ] && [ "${TOTAL_MB}" -gt 0 ] || TOTAL_MB=1024
@@ -121,7 +122,6 @@ resolve_auto_sizing() {
 		LIGHTTPD_MAX_WORKERS=8
 	fi
 }
-
 render_template() {
 	SRC_TPL="$1"; DEST_CONF="$2"
 	SEP="$("${PRINTF:-printf}" '\001')"
@@ -189,20 +189,28 @@ log "Configuring Lighttpd vhost and modules (app: ${LIGHTTPD_APP}, server_name: 
 "${RM:-rm}" -f "${CONFIGDIR}"/conf-enabled/*.conf
 
 if [ "${LIGHTTPD_APP}" = "reverseproxy" ]; then
-	: > "${CONFIGDIR}/snippets/upstream-webservers.conf"
 	: > "${CONFIGDIR}/snippets/proxy-access.conf"
 	: > "${CONFIGDIR}/snippets/asset-redirects.conf"
 
-	if [ -d "${HOME}/runtime/webserverips" ]; then
-		for IP_FILE in "${HOME}/runtime/webserverips"/*; do
-			[ -f "${IP_FILE}" ] || continue
-			WS_IP="$(basename "${IP_FILE}")"
-			"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443 ),\n' "${WS_IP}" >> "${CONFIGDIR}/snippets/upstream-webservers.conf"
-		done
-	fi
-	if [ ! -s "${CONFIGDIR}/snippets/upstream-webservers.conf" ]; then
-		"${PRINTF:-printf}" '        ( "host" => "127.0.0.1", "port" => 443 ),\n' >> "${CONFIGDIR}/snippets/upstream-webservers.conf"
-	fi
+	{
+		"${PRINTF:-printf}" 'proxy.server = ( "" => (\n'
+		HAS_UPSTREAM=0
+		if [ -d "${HOME}/runtime/webserverips" ]; then
+			for IP_FILE in "${HOME}/runtime/webserverips"/*; do
+				[ -f "${IP_FILE}" ] || continue
+				WS_IP="$(basename "${IP_FILE}")"
+				case "${WS_IP}" in
+					""|127.0.0.1) continue ;;
+				esac
+				"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n' "${WS_IP}"
+				HAS_UPSTREAM=1
+			done
+		fi
+		if [ "${HAS_UPSTREAM}" -eq 0 ]; then
+			"${PRINTF:-printf}" '        ( "host" => "127.0.0.1", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n'
+		fi
+		"${PRINTF:-printf}" ') )\n'
+	} > "${CONFIGDIR}/snippets/upstream-webservers.conf"
 fi
 
 render_template "${APP_TEMPLATE}" "${CONFIGDIR}/snippets/app-routes.conf"
@@ -236,5 +244,4 @@ fi
 
 "${RUN_SERVICE_COMMAND}" lighttpd is-active >/dev/null 2>&1 || die "lighttpd service is not active."
 "${PRINTF:-printf}" "Lighttpd (%s / app: %s) ready on %s:%s\n" "${DRIVER}" "${LIGHTTPD_APP}" "${BIND_ADDRESS}" "${LIGHTTPD_PORT}"
-
 
