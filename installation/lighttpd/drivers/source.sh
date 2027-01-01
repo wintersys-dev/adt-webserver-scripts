@@ -6,7 +6,7 @@
 #: Version:     1.2
 #: Requires:    build-essential cmake ninja-build wget xz-utils ca-certificates gnupg pkg-config libpcre2-dev zlib1g-dev libzstd-dev libbrotli-dev libssl-dev
 
-LIGHTTPD_MANIFEST_FILE="${LIGHTTPD_MODULES_MANIFEST:-${LIGHTTPD_MANIFEST_FILE:-${SCRIPT_DIR}/manifests/modules.manifest}}"
+LIGHTTPD_MANIFEST_FILE="${LIGHTTPD_MODULES_MANIFEST:-${LIGHTTPD_MANIFEST_FILE:-${SCRIPT_DIR}/manifests/cmake-build.manifest}}"
 LIGHTTPD_RELEASES_DIR="/opt/lighttpd/releases"
 LIGHTTPD_CURRENT_LINK="/opt/lighttpd/current"
 
