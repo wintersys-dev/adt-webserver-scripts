@@ -3,8 +3,8 @@
 #: Purpose:     Reconciles /etc/{apache2,nginx,lighttpd}/snippets/upstream-webservers.conf by
 #:              pruning de-registered or unhealthy backend webservers and adding newly healthy ones.
 #: Author:      Peter Winter
-#: Date:        31/12/2026
-#: Version:     2.0
+#: Date:        01/01/2027
+#: Version:     2.1
 #:
 #: Usage:       EnsureReverseProxyWebserverIPs.sh [options]
 #:              EnsureReverseProxyWebserverIPs.sh [-h|--help]
@@ -109,15 +109,36 @@ fi
 # 3. Lighttpd upstream snippet
 if [ -f "${LIGHTTPD_UPSTREAM}" ]
 then
-	active_lighttpd_ips="$("${GREP:-grep}" '"host"' "${LIGHTTPD_UPSTREAM}" 2>/dev/null | "${AWK:-awk}" -F'"' '{print $4}' || true)"
+	active_lighttpd_ips="$("${GREP:-grep}" '"host"' "${LIGHTTPD_UPSTREAM}" 2>/dev/null | "${AWK:-awk}" -F'"' '{print $4}' | "${GREP:-grep}" -vx '127\.0\.0\.1' || true)"
+	lighttpd_changed="0"
+	kept_lighttpd_ips=""
 	for ip in ${active_lighttpd_ips}
 	do
-		if ! should_keep_ip "${ip}"
+		if should_keep_ip "${ip}"
 		then
-			"${SED:-sed}" -i "\|\"${ip}\"|d" "${LIGHTTPD_UPSTREAM}"
+			kept_lighttpd_ips="${kept_lighttpd_ips}${ip} "
+		else
+			lighttpd_changed="1"
 			webserver_ip_removed="yes"
 		fi
 	done
+
+	if [ "${lighttpd_changed}" = "1" ]
+	then
+		{
+			"${PRINTF:-printf}" 'proxy.server = ( "" => (\n'
+			if [ -n "${kept_lighttpd_ips}" ]
+			then
+				for ip in ${kept_lighttpd_ips}
+				do
+					"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n' "${ip}"
+				done
+			else
+				"${PRINTF:-printf}" '        ( "host" => "127.0.0.1", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n'
+			fi
+			"${PRINTF:-printf}" ') )\n'
+		} > "${LIGHTTPD_UPSTREAM}"
+	fi
 fi
 
 "${add_new_ip_to_reverse_proxy_ip_list_script}"
@@ -126,4 +147,6 @@ if [ "${webserver_ip_removed}" = "yes" ]
 then
 	"${reload_webserver_script}"
 fi
+
+
 
