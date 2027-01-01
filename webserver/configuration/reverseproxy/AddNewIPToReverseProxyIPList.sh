@@ -92,24 +92,39 @@ do
 		fi
 	fi
 
-	# 3. Lighttpd upstream snippet
-	if [ -f "${LIGHTTPD_UPSTREAM}" ] && ! "${GREP:-grep}" -Fq "\"${webserver_ip}\"" "${LIGHTTPD_UPSTREAM}"
+	# 3. Lighttpd upstream snippet (via 127.x.y.z stunnel loopback)
+	if [ -f "${LIGHTTPD_UPSTREAM}" ]
 	then
-		if is_webserver_healthy "${webserver_ip}"
+		local_ip="127.${webserver_ip#*.}"
+		if ! "${GREP:-grep}" -Fq "\"${local_ip}\"" "${LIGHTTPD_UPSTREAM}" && is_webserver_healthy "${webserver_ip}"
 		then
-			existing_lighttpd_ips="$("${GREP:-grep}" '"host"' "${LIGHTTPD_UPSTREAM}" 2>/dev/null | "${AWK:-awk}" -F'"' '{print $4}' | "${GREP:-grep}" -vx '127\.0\.0\.1' || true)"
-			{
-				"${PRINTF:-printf}" 'proxy.server = ( "" => (\n'
-				for ip in ${existing_lighttpd_ips} "${webserver_ip}"
-				do
-					[ -n "${ip}" ] || continue
-					"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n' "${ip}"
-				done
-				"${PRINTF:-printf}" ') )\n'
-			} > "${LIGHTTPD_UPSTREAM}"
+			"${SED:-sed}" -i '/"127\.0\.0\.1"/d' "${LIGHTTPD_UPSTREAM}"
+			"${SED:-sed}" -i "/proxy\.server/a\\        ( \"host\" => \"${local_ip}\", \"port\" => 443 )," "${LIGHTTPD_UPSTREAM}"
+			"${PRINTF:-printf}" '\n[ws-%s]\nclient = yes\naccept = %s:443\nconnect = %s:443\n' "${webserver_ip}" "${local_ip}" "${webserver_ip}" >> /etc/stunnel/lighttpd-upstreams.conf
+			"${HOME}/utilities/processing/RunServiceCommand.sh" stunnel4 restart >/dev/null 2>&1 || true
 			updated="1"
 		fi
 	fi
+
+
+	# 3. Lighttpd upstream snippet
+	#if [ -f "${LIGHTTPD_UPSTREAM}" ] && ! "${GREP:-grep}" -Fq "\"${webserver_ip}\"" "${LIGHTTPD_UPSTREAM}"
+	#then
+#		if is_webserver_healthy "${webserver_ip}"#
+	#	then
+	#		existing_lighttpd_ips="$("${GREP:-grep}" '"host"' "${LIGHTTPD_UPSTREAM}" 2>/dev/null | "${AWK:-awk}" -F'"' '{print $4}' | "${GREP:-grep}" -vx '127\.0\.0\.1' || true)"
+	#		{
+	#			"${PRINTF:-printf}" 'proxy.server = ( "" => (\n'
+	#			for ip in ${existing_lighttpd_ips} "${webserver_ip}"
+	#			do
+	#				[ -n "${ip}" ] || continue
+	#				"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n' "${ip}"
+	#			done
+	#			"${PRINTF:-printf}" ') )\n'
+	#		} > "${LIGHTTPD_UPSTREAM}"
+	#		updated="1"
+	#	fi
+	#fi
 done
 
 if [ "${updated}" = "1" ]
