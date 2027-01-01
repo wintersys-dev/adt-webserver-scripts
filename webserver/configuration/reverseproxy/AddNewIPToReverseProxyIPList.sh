@@ -3,8 +3,8 @@
 #: Purpose:     Adds healthy backend webserver IPs from the config datastore into
 #:              /etc/{apache2,nginx,lighttpd}/snippets/upstream-webservers.conf and reloads the proxy.
 #: Author:      Peter Winter
-#: Date:        31/12/2026
-#: Version:     2.0
+#: Date:        01/01/2027
+#: Version:     2.1
 #:
 #: Usage:       AddNewIPToReverseProxyIPList.sh [options]
 #:              AddNewIPToReverseProxyIPList.sh [-h|--help]
@@ -93,12 +93,20 @@ do
 	fi
 
 	# 3. Lighttpd upstream snippet
-	if [ -f "${LIGHTTPD_UPSTREAM}" ] && ! "${GREP:-grep}" -Fq "${webserver_ip}" "${LIGHTTPD_UPSTREAM}"
+	if [ -f "${LIGHTTPD_UPSTREAM}" ] && ! "${GREP:-grep}" -Fq "\"${webserver_ip}\"" "${LIGHTTPD_UPSTREAM}"
 	then
 		if is_webserver_healthy "${webserver_ip}"
 		then
-			"${SED:-sed}" -i '/"127\.0\.0\.1"/d' "${LIGHTTPD_UPSTREAM}"
-			"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443 ),\n' "${webserver_ip}" >> "${LIGHTTPD_UPSTREAM}"
+			existing_lighttpd_ips="$("${GREP:-grep}" '"host"' "${LIGHTTPD_UPSTREAM}" 2>/dev/null | "${AWK:-awk}" -F'"' '{print $4}' | "${GREP:-grep}" -vx '127\.0\.0\.1' || true)"
+			{
+				"${PRINTF:-printf}" 'proxy.server = ( "" => (\n'
+				for ip in ${existing_lighttpd_ips} "${webserver_ip}"
+				do
+					[ -n "${ip}" ] || continue
+					"${PRINTF:-printf}" '        ( "host" => "%s", "port" => 443, "ssl.engine" => "enable", "ssl.verify" => "disable" ),\n' "${ip}"
+				done
+				"${PRINTF:-printf}" ') )\n'
+			} > "${LIGHTTPD_UPSTREAM}"
 			updated="1"
 		fi
 	fi
@@ -108,4 +116,6 @@ if [ "${updated}" = "1" ]
 then
 	"${reload_webserver_script}"
 fi
+
+
 
