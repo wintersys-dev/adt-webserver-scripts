@@ -17,7 +17,7 @@ ini.post_max_size=64M
 ini.default_charset=UTF-8
 ini.date.timezone=Europe/London
 ini.log_errors=On
-ini.cgi.fix_pathinfo=0
+ini.cgi.fix_pathinfo=1
 
 # OPcache & JIT Performance Tuning
 ini.opcache.enable=1
