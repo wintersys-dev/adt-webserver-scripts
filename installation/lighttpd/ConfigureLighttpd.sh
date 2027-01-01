@@ -194,12 +194,13 @@ if [ "${LIGHTTPD_APP}" = "reverseproxy" ]; then
 	: > "${CONFIGDIR}/snippets/asset-redirects.conf"
 	"${MKDIR:-mkdir}" -p /etc/stunnel /run/stunnel4
 
-	"${PRINTF:-printf}" 'pid = /run/stunnel4/lighttpd-upstreams.pid\n\n[placeholder]\nclient = yes\naccept = 127.0.0.1:65534\nconnect = 127.0.0.1:65535\n' > /etc/stunnel/lighttpd-upstreams.conf
+	"${PRINTF:-printf}" 'foreground = yes\n\n[placeholder]\nclient = yes\naccept = 127.0.0.1:65534\nconnect = 127.0.0.1:65535\n' > /etc/stunnel/lighttpd-upstreams.conf
 	"${PRINTF:-printf}" 'proxy.server = ( "" => (\n        ( "host" => "127.0.0.1", "port" => 65535 ),\n) )\n' > "${CONFIGDIR}/snippets/upstream-webservers.conf"
 
-	"${RUN_SERVICE_COMMAND}" stunnel4 enable >/dev/null 2>&1 || true
-	"${RUN_SERVICE_COMMAND}" stunnel4 restart >/dev/null 2>&1 || true
+	"${RUN_SERVICE_COMMAND}" stunnel@lighttpd-upstreams enable >/dev/null 2>&1 || true
+	"${RUN_SERVICE_COMMAND}" stunnel@lighttpd-upstreams restart >/dev/null 2>&1 || true
 fi
+
 
 
 #if [ "${LIGHTTPD_APP}" = "reverseproxy" ]; then
