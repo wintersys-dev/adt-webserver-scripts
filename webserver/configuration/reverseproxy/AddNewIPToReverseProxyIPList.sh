@@ -92,19 +92,20 @@ do
 		fi
 	fi
 
-	# 3. Lighttpd upstream snippet (via 127.x.y.z stunnel loopback)
+	# 3. Lighttpd upstream snippet (via 127.x.y.z:8443 stunnel loopback)
 	if [ -f "${LIGHTTPD_UPSTREAM}" ]
 	then
 		local_ip="127.${webserver_ip#*.}"
 		if ! "${GREP:-grep}" -Fq "\"${local_ip}\"" "${LIGHTTPD_UPSTREAM}" && is_webserver_healthy "${webserver_ip}"
 		then
 			"${SED:-sed}" -i '/"127\.0\.0\.1"/d' "${LIGHTTPD_UPSTREAM}"
-			"${SED:-sed}" -i "/proxy\.server/a\\        ( \"host\" => \"${local_ip}\", \"port\" => 443 )," "${LIGHTTPD_UPSTREAM}"
-			"${PRINTF:-printf}" '\n[ws-%s]\nclient = yes\naccept = %s:443\nconnect = %s:443\n' "${webserver_ip}" "${local_ip}" "${webserver_ip}" >> /etc/stunnel/lighttpd-upstreams.conf
-			"${HOME}/utilities/processing/RunServiceCommand.sh" stunnel4 restart >/dev/null 2>&1 || true
+			"${SED:-sed}" -i "/proxy\.server/a\\        ( \"host\" => \"${local_ip}\", \"port\" => 8443 )," "${LIGHTTPD_UPSTREAM}"
+			"${PRINTF:-printf}" '\n[ws-%s]\nclient = yes\naccept = %s:8443\nconnect = %s:443\n' "${webserver_ip}" "${local_ip}" "${webserver_ip}" >> /etc/stunnel/lighttpd-upstreams.conf
+			"${HOME}/utilities/processing/RunServiceCommand.sh" stunnel@lighttpd-upstreams restart >/dev/null 2>&1 || true
 			updated="1"
 		fi
 	fi
+
 
 
 	# 3. Lighttpd upstream snippet
