@@ -43,7 +43,8 @@ TEMPLATE_DIR="${TEMPLATE_DIR:-${SCRIPT_DIR}/templates}"
 MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
 APP_DIR="${APP_DIR:-${SCRIPT_DIR}/apps}"
 LIGHTTPD_MODULES_MANIFEST="${LIGHTTPD_MODULES_MANIFEST:-${MANIFEST_DIR}/modules.manifest}"
-LIGHTTPD_SERVER_MODULES="${LIGHTTPD_SERVER_MODULES:-${MANIFEST_DIR}/server_modules.manifest}"
+LIGHTTPD_SERVER_MODULES="${LIGHTTPD_SERVER_MODULES:-${MANIFEST_DIR}/runtime-modules.manifest}"
+
 UNIT="/etc/systemd/system/lighttpd.service"
 
 LIGHTTPD_BIN="/usr/sbin/lighttpd"
