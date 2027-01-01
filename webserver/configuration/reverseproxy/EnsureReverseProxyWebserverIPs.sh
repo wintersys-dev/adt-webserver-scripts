@@ -113,16 +113,17 @@ then
 	for local_ip in ${active_local_ips}
 	do
 		real_ip="10.${local_ip#*.}"
-		if ! is_ip_active "${real_ip}" # (use ! should_keep_ip "${real_ip}" in EnsureReverseProxyWebserverIPs.sh)
+		if ! should_keep_ip "${real_ip}"
 		then
 			"${SED:-sed}" -i "\|\"${local_ip}\"|d" "${LIGHTTPD_UPSTREAM}"
 			"${SED:-sed}" -i "/^\[ws-${real_ip}\]/,/^connect =/d" /etc/stunnel/lighttpd-upstreams.conf
 			"${HOME}/utilities/processing/RunServiceCommand.sh" stunnel@lighttpd-upstreams restart >/dev/null 2>&1 || true
-			updated="1"
+			webserver_ip_removed="yes"
 		fi
 	done
 	"${GREP:-grep}" -q '"host"' "${LIGHTTPD_UPSTREAM}" || "${PRINTF:-printf}" 'proxy.server = ( "" => (\n        ( "host" => "127.0.0.1", "port" => 65535 ),\n) )\n' > "${LIGHTTPD_UPSTREAM}"
 fi
+
 
 
 
